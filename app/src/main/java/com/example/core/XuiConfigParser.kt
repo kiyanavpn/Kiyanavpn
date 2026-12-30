@@ -587,16 +587,17 @@ object XuiConfigParser {
     ): String {
         val value = explicit?.trim()?.lowercase().orEmpty()
         return when {
+            // An explicit security=none is intentional (e.g. VLESS WS without TLS).
+            // Never silently rewrite it to TLS merely because the endpoint is public.
+            value == "none" -> "none"
             value in setOf("reality", "realty") -> "reality"
-            value in setOf("tls", "ssl") -> "tls"
-            value in setOf("none", "", "null") &&
-                (!publicKey.isNullOrBlank() || !shortId.isNullOrBlank()) -> "reality"
-            value == "xtls" -> "tls"
-            value in setOf("none", "", "null") && fallback != "none" -> fallback
-            value.isNotBlank() -> value
-            !publicKey.isNullOrBlank() || !shortId.isNullOrBlank() -> "reality"
-            !sni.isNullOrBlank() -> "tls"
-            else -> fallback
+            value in setOf("tls", "ssl", "xtls") -> "tls"
+            value == "null" || value.isBlank() -> when {
+                !publicKey.isNullOrBlank() || !shortId.isNullOrBlank() -> "reality"
+                !sni.isNullOrBlank() -> "tls"
+                else -> fallback
+            }
+            else -> value
         }
     }
 
