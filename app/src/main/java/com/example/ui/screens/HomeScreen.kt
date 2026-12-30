@@ -59,6 +59,7 @@ fun HomeScreen(
     onCheckIp: () -> Unit,
     onOpenSubs: () -> Unit,
     onOpenTools: () -> Unit,
+    onToggleDesign: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val connected = tunnelStatus.state == TunnelState.CONNECTED_NATIVE
@@ -118,12 +119,18 @@ fun HomeScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("کیانا", fontSize = 29.sp, fontWeight = FontWeight.Black)
-                Text(
-                    "$profileCount کانفیگ آماده",
-                    fontSize = 13.sp,
-                    color = KianaTheme.colors.textSecondary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("کیانا", fontSize = 29.sp, fontWeight = FontWeight.Black)
+                        Text("$profileCount کانفیگ آماده", fontSize = 13.sp, color = KianaTheme.colors.textSecondary)
+                    }
+                    Surface(onClick = onToggleDesign, shape = CircleShape, color = KianaTheme.colors.cardBase) {
+                        Row(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.AutoAwesome, null, tint = KianaTheme.colors.accent, modifier = Modifier.size(15.dp))
+                            Text("لوکس", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
         }
         item {
