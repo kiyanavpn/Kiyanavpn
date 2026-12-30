@@ -42,8 +42,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/libs app/src/main/assets
-          curl -fL --retry 3 --retry-all-errors -o app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar
-          echo "228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20  app/libs/libv2ray.aar" | sha256sum --check
+          curl -fL --retry 3 --retry-all-errors -o app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.6.27/libv2ray.aar
+          echo "7846eb7f663d1d8ae931034faa7a56cccc82d618c2d029198e6e91a77fd8de1e  app/libs/libv2ray.aar" | sha256sum --check
           curl -fL --retry 3 --retry-all-errors -o app/libs/hev-socks5-tunnel.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.21.0/hev-socks5-tunnel.aar
           echo "1bbdf035cf1185bcff63a3c8396b4949cff8cf385023d3f4d16dff786902ad34  app/libs/hev-socks5-tunnel.aar" | sha256sum --check
           curl -fL --retry 3 --retry-all-errors -o app/src/main/assets/geoip.dat https://github.com/v2fly/geoip/releases/download/202612300344/geoip.dat
