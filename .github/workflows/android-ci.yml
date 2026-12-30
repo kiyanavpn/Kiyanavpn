@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          APK=$(find app/build/outputs/apk/debug -name '*arm64-v8a*.apk' -print -quit)
           test -n "$APK"
           unzip -Z1 "$APK" > apk-contents.txt
           echo "Relevant APK entries:"
@@ -96,7 +96,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: KianaVPN-Xray-Debug-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: KianaVPN-arm64-APK
+          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
           if-no-files-found: error
           retention-days: 14
