@@ -30,6 +30,6 @@ object TProxyService {
         running = false
     }
 
-    fun getStats(): LongArray? =
-        runCatching { hev.htproxy.TProxyService.TProxyGetStats() }.getOrNull()
+    // This upstream AAR version exposes start/stop only; traffic is sampled from Android counters.
+    fun getStats(): LongArray? = null
 }
