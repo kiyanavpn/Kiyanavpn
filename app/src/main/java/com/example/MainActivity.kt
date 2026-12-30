@@ -84,6 +84,8 @@ import com.example.ui.components.ConfigEditorSheet
 import com.example.ui.components.JsonInspectorSheet
 import com.example.ui.components.QrScannerDialog
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.PremiumHomeScreen
+import com.example.data.model.UiStyle
 import com.example.ui.screens.ServersScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SubscriptionsScreen
@@ -337,23 +339,43 @@ private fun KianaAppRoot(viewModel: KianaViewModel) {
                         .widthIn(max = 720.dp)
 
                     when (currentTab) {
-                        KianaTab.HOME -> HomeScreen(
-                            activeProfile = activeProfile,
-                            profileCount = profiles.size,
-                            tunnelStatus = tunnelStatus,
-                            diagnostics = diagnostics,
-                            onToggleConnect = ::requestToggleConnect,
-                            onOpenServers = { currentTab = KianaTab.SERVERS },
-                            onOpenImport = { editingProfile = null; showConfigEditor = true },
-                            onOpenQrScanner = { showQrScanner = true },
-                            onPasteImport = ::pasteFromClipboardAndImport,
-                            onPingActive = { activeProfile?.let(viewModel::pingSingle) },
-                            onPingAll = { viewModel.pingAllProfiles(null) },
-                            onCheckIp = viewModel::checkPublicIp,
-                            onOpenSubs = { currentTab = KianaTab.SUBS },
-                            onOpenTools = { toolsInitialTab = 0; currentTab = KianaTab.TOOLS },
-                            modifier = contentModifier
-                        )
+                        KianaTab.HOME -> {
+                            if (settings.uiStyle == UiStyle.PREMIUM) {
+                                PremiumHomeScreen(
+                                    activeProfile = activeProfile, profileCount = profiles.size,
+                                    tunnelStatus = tunnelStatus, diagnostics = diagnostics,
+                                    onToggleConnect = ::requestToggleConnect,
+                                    onOpenServers = { currentTab = KianaTab.SERVERS },
+                                    onOpenImport = { editingProfile = null; showConfigEditor = true },
+                                    onOpenQrScanner = { showQrScanner = true },
+                                    onPasteImport = ::pasteFromClipboardAndImport,
+                                    onPingActive = { activeProfile?.let(viewModel::pingSingle) },
+                                    onPingAll = { viewModel.pingAllProfiles(null) },
+                                    onCheckIp = viewModel::checkPublicIp,
+                                    onOpenSubs = { currentTab = KianaTab.SUBS },
+                                    onOpenTools = { toolsInitialTab = 0; currentTab = KianaTab.TOOLS },
+                                    onToggleDesign = { viewModel.updateSettings { it.copy(uiStyle = UiStyle.CLASSIC) } },
+                                    modifier = contentModifier
+                                )
+                            } else {
+                                HomeScreen(
+                                    activeProfile = activeProfile, profileCount = profiles.size,
+                                    tunnelStatus = tunnelStatus, diagnostics = diagnostics,
+                                    onToggleConnect = ::requestToggleConnect,
+                                    onOpenServers = { currentTab = KianaTab.SERVERS },
+                                    onOpenImport = { editingProfile = null; showConfigEditor = true },
+                                    onOpenQrScanner = { showQrScanner = true },
+                                    onPasteImport = ::pasteFromClipboardAndImport,
+                                    onPingActive = { activeProfile?.let(viewModel::pingSingle) },
+                                    onPingAll = { viewModel.pingAllProfiles(null) },
+                                    onCheckIp = viewModel::checkPublicIp,
+                                    onOpenSubs = { currentTab = KianaTab.SUBS },
+                                    onOpenTools = { toolsInitialTab = 0; currentTab = KianaTab.TOOLS },
+                                    onToggleDesign = { viewModel.updateSettings { it.copy(uiStyle = UiStyle.PREMIUM) } },
+                                    modifier = contentModifier
+                                )
+                            }
+                        }
 
                         KianaTab.SERVERS -> ServersScreen(
                             profiles = profiles,
