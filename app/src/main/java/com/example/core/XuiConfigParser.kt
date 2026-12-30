@@ -108,7 +108,8 @@ object XuiConfigParser {
             explicit = urlDecode(q["security"].orEmpty()),
             publicKey = q["pbk"],
             shortId = q["sid"],
-            sni = q["sni"]
+            sni = q["sni"],
+            fallback = if (isPrivateOrLocalHost(host)) "none" else "tls"
         )
 
         return ProxyProfileEntity(
@@ -556,13 +557,24 @@ object XuiConfigParser {
             val rawKey = if (eq >= 0) pair.substring(0, eq) else pair
             val rawValue = if (eq >= 0) pair.substring(eq + 1) else ""
             val key = urlDecode(rawKey).trim().lowercase()
-            if (key.isNotEmpty()) map[key] = rawValue
+            if (key.isNotEmpty()) map[key] = urlDecode(rawValue)
         }
         return map.toMutableMap().apply {
             putIfAbsent("pbk", this["publickey"] ?: this["public_key"].orEmpty())
             putIfAbsent("sid", this["shortid"] ?: this["short_id"].orEmpty())
             putIfAbsent("spx", this["spiderx"] ?: this["spider_x"].orEmpty())
             putIfAbsent("fp", this["fingerprint"].orEmpty())
+            putIfAbsent("security", this["tls"].orEmpty().let {
+                when (it.lowercase()) {
+                    "1", "true", "tls" -> "tls"
+                    else -> ""
+                }
+            })
+            putIfAbsent("security", this["reality"].orEmpty().let {
+                if (it.equals("1", true) || it.equals("true", true)) "reality" else ""
+            })
+            putIfAbsent("type", this["transport"].orEmpty())
+            putIfAbsent("sni", this["servername"].orEmpty())
         }
     }
 
@@ -585,6 +597,22 @@ object XuiConfigParser {
             !sni.isNullOrBlank() -> "tls"
             else -> fallback
         }
+    }
+
+    private fun isPrivateOrLocalHost(host: String): Boolean {
+        val value = host.trim().trim('[', ']').lowercase()
+        if (value == "localhost" || value.endsWith(".localhost") ||
+            value.endsWith(".local") || value.endsWith(".lan")) return true
+        val octets = value.split(".").mapNotNull { it.toIntOrNull() }
+        if (octets.size == 4 && octets.all { it in 0..255 }) {
+            val a = octets[0]
+            val b = octets[1]
+            return a == 10 || a == 127 || (a == 192 && b == 168) ||
+                (a == 172 && b in 16..31) || (a == 169 && b == 254) ||
+                (a == 0)
+        }
+        return value == "::1" || value.startsWith("fc") || value.startsWith("fd") ||
+            value.startsWith("fe80:")
     }
 
     private fun splitHostPort(raw: String, defaultPort: Int): Pair<String, Int>? {
