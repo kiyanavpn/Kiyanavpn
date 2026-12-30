@@ -592,6 +592,7 @@ object XuiConfigParser {
             value in setOf("none", "", "null") &&
                 (!publicKey.isNullOrBlank() || !shortId.isNullOrBlank()) -> "reality"
             value == "xtls" -> "tls"
+            value in setOf("none", "", "null") && fallback != "none" -> fallback
             value.isNotBlank() -> value
             !publicKey.isNullOrBlank() || !shortId.isNullOrBlank() -> "reality"
             !sni.isNullOrBlank() -> "tls"
