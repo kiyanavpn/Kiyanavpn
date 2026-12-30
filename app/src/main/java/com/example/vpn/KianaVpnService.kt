@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import com.example.MainActivity
 import com.example.R
+import com.example.core.CoreConfigValidator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -107,6 +108,8 @@ class KianaVpnService : VpnService() {
         }
 
         runCatching {
+            // Validate local proxy ports and tags before creating a system-wide TUN.
+            val inboundPorts = CoreConfigValidator.validate(configJson)
             if (coreKind != CoreEngineKind.LIBV2RAY_XRAY) {
                 error(coreKind.detailFa)
             }
@@ -144,7 +147,6 @@ class KianaVpnService : VpnService() {
                 ?: error("ایجاد رابط TUN انجام نشد")
             tunInterface = established
 
-            if (configJson.isBlank()) error("پیکربندی Xray JSON خالی است")
             val coreStart = TunnelCoreBridge.startXrayCore(
                 context = applicationContext,
                 configJson = configJson,
@@ -156,23 +158,25 @@ class KianaVpnService : VpnService() {
             }
             coreStart.getOrThrow()
 
-            val inbounds = org.json.JSONObject(configJson).getJSONArray("inbounds")
-            val ports = (0 until inbounds.length()).map { inbounds.getJSONObject(it) }
-                .associate { it.getString("tag") to it.getInt("port") }
             TProxyService.start(
-                filesDir, established.fd, mtu, ports.getValue("tun"),
+                filesDir, established.fd, mtu, inboundPorts.socksPort,
                 com.example.core.XrayConfigBuilder.proxyPassword
             )
+            check(TProxyService.running) { "موتور انتقال ترافیک پس از راه‌اندازی فعال نشد" }
 
-            _runtimeStatus.value = _runtimeStatus.value.copy(lastMessage = "در حال بررسی اینترنت…")
+            _runtimeStatus.value = _runtimeStatus.value.copy(lastMessage = "در حال بررسی واقعی مسیر اینترنت…")
             val attempt = generation
             val main = android.os.Handler(mainLooper)
-            kotlin.concurrent.thread {
+            kotlin.concurrent.thread(name = "Kiana-Connection-Probe") {
                 var country: String? = null
                 for (i in 1..3) {
                     if (attempt != generation) break
-                    country = exitCountry(ports.getValue("http"))
+                    _runtimeStatus.value = _runtimeStatus.value.copy(
+                        lastMessage = "آزمایش مسیر اینترنت (${i}/3)…"
+                    )
+                    country = exitCountry(inboundPorts.httpPort)
                     if (country != null) break
+                    if (i < 3) Thread.sleep(900L)
                 }
                 main.post {
                     if (attempt != generation) return@post
