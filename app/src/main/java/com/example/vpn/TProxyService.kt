@@ -1,28 +1,35 @@
 package com.example.vpn
 
-/** JNI bridge to hev-socks5-tunnel; the method names are fixed by the native library. */
+/**
+ * Adapter for the upstream hev-socks5-tunnel Android AAR.
+ * The AAR registers JNI against hev.htproxy.TProxyService, not this Kotlin object.
+ */
 object TProxyService {
-    external fun TProxyStartService(configPath: String, fd: Int): Boolean
-    external fun TProxyStopService(): Boolean
-    external fun TProxyGetStats(): LongArray?
-
-    @Volatile var running = false
+    @Volatile
+    var running = false
         private set
 
     fun start(dir: java.io.File, fd: Int, mtu: Int, port: Int, password: String) {
-        System.loadLibrary("hev-socks5-tunnel")
+        val safePassword = password.replace("'", "")
         val config = java.io.File(dir, "hev.yml")
         config.writeText(
             "tunnel:\n  mtu: $mtu\n" +
-            "socks5:\n  address: 127.0.0.1\n  port: $port\n  udp: 'udp'\n" +
-            "  username: kiana\n  password: '$password'\n"
+                "socks5:\n  address: 127.0.0.1\n  port: $port\n  udp: 'udp'\n" +
+                "  username: kiana\n  password: '$safePassword'\n"
         )
-        check(TProxyStartService(config.absolutePath, fd)) { "موتور انتقال ترافیک اجرا نشد" }
+        check(hev.htproxy.TProxyService.TProxyStartService(config.absolutePath, fd)) {
+            "موتور انتقال ترافیک اجرا نشد"
+        }
         running = true
     }
 
     fun stop() {
-        if (running) runCatching { TProxyStopService() }
+        if (running) {
+            runCatching { hev.htproxy.TProxyService.TProxyStopService() }
+        }
         running = false
     }
+
+    fun getStats(): LongArray? =
+        runCatching { hev.htproxy.TProxyService.TProxyGetStats() }.getOrNull()
 }
