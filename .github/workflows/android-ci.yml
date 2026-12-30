@@ -42,21 +42,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/libs app/src/main/assets
-          curl -fL --retry 3 --retry-all-errors \
-            -o app/libs/libv2ray.aar \
-            https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar
+          curl -fL --retry 3 --retry-all-errors -o app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar
           echo "228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20  app/libs/libv2ray.aar" | sha256sum --check
-          curl -fL --retry 3 --retry-all-errors \
-            -o app/libs/hev-socks5-tunnel.aar \
-            https://github.com/heiher/hev-socks5-tunnel/releases/download/2.21.0/hev-socks5-tunnel.aar
+          curl -fL --retry 3 --retry-all-errors -o app/libs/hev-socks5-tunnel.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.21.0/hev-socks5-tunnel.aar
           echo "1bbdf035cf1185bcff63a3c8396b4949cff8cf385023d3f4d16dff786902ad34  app/libs/hev-socks5-tunnel.aar" | sha256sum --check
-          curl -fL --retry 3 --retry-all-errors \
-            -o app/src/main/assets/geoip.dat \
-            https://github.com/v2fly/geoip/releases/download/202612300344/geoip.dat
+          curl -fL --retry 3 --retry-all-errors -o app/src/main/assets/geoip.dat https://github.com/v2fly/geoip/releases/download/202612300344/geoip.dat
           echo "abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579  app/src/main/assets/geoip.dat" | sha256sum --check
-          curl -fL --retry 3 --retry-all-errors \
-            -o app/src/main/assets/geosite.dat \
-            https://github.com/v2fly/domain-list-community/releases/download/20261230035147/dlc.dat
+          curl -fL --retry 3 --retry-all-errors -o app/src/main/assets/geosite.dat https://github.com/v2fly/domain-list-community/releases/download/20261230035147/dlc.dat
           echo "8013bf08212e9cef6ce714457f6cf8b3608a026f4b5b2bd16b0722ce091d2268  app/src/main/assets/geosite.dat" | sha256sum --check
           test -s app/libs/libv2ray.aar
           test -s app/libs/hev-socks5-tunnel.aar
@@ -68,15 +60,7 @@ jobs:
 
       - name: Generate CI debug keystore
         run: |
-          keytool -genkeypair -v \
-            -keystore "$GITHUB_WORKSPACE/debug.keystore" \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          keytool -genkeypair -v -keystore "$GITHUB_WORKSPACE/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           test -s "$GITHUB_WORKSPACE/debug.keystore"
 
       - name: Verify native libraries and geodata
@@ -95,34 +79,16 @@ jobs:
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Verify APK contains native VPN engines
+        shell: bash
         run: |
+          set -euo pipefail
           APK=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
           test -n "$APK"
-          # Avoid piping unzip into grep -q under pipefail: grep may exit early
-          # and make unzip report SIGPIPE even when the file is present.
           unzip -Z1 "$APK" > apk-contents.txt
           echo "Relevant APK entries:"
-          grep -E '(^|/)(libhev-socks5-tunnel|libgojni|libv2ray)\.so$|^assets/(geoip|geosite)\.dat
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: KianaVPN-Xray-Debug-APK
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
- apk-contents.txt || true
+          grep -E '(^|/)(libhev-socks5-tunnel|libgojni|libv2ray)\.so$|^assets/(geoip|geosite)\.dat$' apk-contents.txt || true
           grep -Fxq 'lib/arm64-v8a/libhev-socks5-tunnel.so' apk-contents.txt
-          grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: KianaVPN-Xray-Debug-APK
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
- apk-contents.txt
+          grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so$' apk-contents.txt
           grep -Fxq 'assets/geoip.dat' apk-contents.txt
           grep -Fxq 'assets/geosite.dat' apk-contents.txt
           echo "Verified native VPN runtime in $APK"
