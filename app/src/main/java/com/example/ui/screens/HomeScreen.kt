@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,8 +28,19 @@ import com.example.ui.theme.KianaTheme
 import com.example.vpn.TunnelRuntimeStatus
 import com.example.vpn.TunnelState
 import kotlinx.coroutines.delay
+import kotlin.random.Random
 
-private val Sunset = Brush.linearGradient(listOf(Color(0xFFFF8A2A), Color(0xFFFF2E63)))
+private val ConnectedColors = listOf(
+    Color(0xFF7C4DFF), // violet
+    Color(0xFF2196F3), // blue
+    Color(0xFF00AFA0), // teal
+    Color(0xFF2E9D50), // green
+    Color(0xFFE0A000), // amber
+    Color(0xFFE83E78), // rose
+    Color(0xFF3949AB)  // indigo
+)
+private val DisconnectedRed = Color(0xFFD92D3A)
+private val ConnectingAmber = Color(0xFFE58A16)
 private val Mint = Color(0xFF1FC99A)
 
 @Composable
@@ -50,6 +62,28 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val connected = tunnelStatus.state == TunnelState.CONNECTED_NATIVE
+    val connecting = tunnelStatus.state == TunnelState.CONNECTING ||
+        tunnelStatus.state == TunnelState.TUN_READY_NO_CORE
+    var connectedColor by remember { mutableStateOf(ConnectedColors.first()) }
+
+    // Pick a fresh accent only after the service reports a real connected state.
+    LaunchedEffect(connected) {
+        if (connected) {
+            val choices = ConnectedColors.filterNot { it == connectedColor }
+            connectedColor = choices[Random.nextInt(choices.size)]
+        }
+    }
+
+    val targetColor = when {
+        connected -> connectedColor
+        connecting -> ConnectingAmber
+        else -> DisconnectedRed
+    }
+    val actionColor by animateColorAsState(targetColor, label = "connection-status-color")
+    val cardBrush = Brush.linearGradient(
+        listOf(actionColor, actionColor.copy(alpha = 0.82f), actionColor.copy(alpha = 0.96f))
+    )
+
     var elapsed by remember { mutableLongStateOf(0L) }
     LaunchedEffect(connected, tunnelStatus.connectedSinceMs) {
         val since = tunnelStatus.connectedSinceMs
@@ -60,11 +94,21 @@ fun HomeScreen(
         }
     }
     val title = when (tunnelStatus.state) {
-        TunnelState.CONNECTED_NATIVE -> "وصل هستید"
+        TunnelState.CONNECTED_NATIVE -> "اتصال برقرار است"
         TunnelState.CONNECTING -> "در حال اتصال…"
-        TunnelState.TUN_READY_NO_CORE -> "هسته در دسترس نیست"
+        TunnelState.TUN_READY_NO_CORE -> "در حال آماده‌سازی هسته…"
         TunnelState.ERROR -> "اتصال ناموفق"
-        TunnelState.DISCONNECTED -> "وصل نیستید"
+        TunnelState.DISCONNECTED -> "قطع اتصال"
+    }
+    val actionLabel = when {
+        connected -> "برای قطع اتصال لمس کنید"
+        connecting -> "لطفاً صبر کنید"
+        else -> "برای اتصال لمس کنید"
+    }
+    val statusIcon = when {
+        connected -> Icons.Rounded.Shield
+        connecting -> Icons.Rounded.Sync
+        else -> Icons.Rounded.PowerSettingsNew
     }
 
     LazyColumn(
@@ -73,47 +117,98 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Column {
-                Text("کیانا", fontSize = 28.sp, fontWeight = FontWeight.Black)
-                Text("$profileCount کانفیگ آماده", fontSize = 13.sp, color = KianaTheme.colors.textSecondary)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("کیانا", fontSize = 29.sp, fontWeight = FontWeight.Black)
+                Text(
+                    "$profileCount کانفیگ آماده",
+                    fontSize = 13.sp,
+                    color = KianaTheme.colors.textSecondary
+                )
             }
         }
         item {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Sunset).padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(cardBrush)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    Text(
-                        activeProfile?.remark ?: "سروری انتخاب نشده",
-                        color = Color.White, maxLines = 1,
-                        modifier = Modifier.clickable(onClick = onOpenServers).padding(vertical = 8.dp)
-                    )
-                    Text(
-                        "%02d:%02d:%02d".format(elapsed / 3600, elapsed / 60 % 60, elapsed % 60),
-                        color = Color.White, fontSize = 30.sp
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(Color.White))
+                            Text(
+                                title,
+                                color = Color.White,
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                        Text(
+                            activeProfile?.remark ?: "سروری انتخاب نشده",
+                            color = Color.White.copy(alpha = .92f),
+                            maxLines = 1,
+                            modifier = Modifier.clickable(onClick = onOpenServers).padding(vertical = 3.dp)
+                        )
+                        Text(
+                            "%02d:%02d:%02d".format(elapsed / 3600, elapsed / 60 % 60, elapsed % 60),
+                            color = Color.White,
+                            fontSize = 29.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Box(
+                        Modifier.size(116.dp)
+                            .border(2.dp, Color.White.copy(alpha = .42f), CircleShape)
+                            .padding(9.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .clickable(
+                                enabled = !connecting,
+                                onClick = onToggleConnect
+                            )
+                            .testTag("home_connect_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            statusIcon,
+                            contentDescription = if (connected) "قطع اتصال" else if (connecting) "در حال اتصال" else "اتصال",
+                            tint = actionColor,
+                            modifier = Modifier.size(52.dp)
+                        )
+                    }
                 }
-                Box(
-                    Modifier.size(128.dp).border(2.dp, Color.White.copy(alpha = .3f), CircleShape).padding(14.dp)
-                        .clip(CircleShape).background(Color.White)
-                        .clickable(onClick = onToggleConnect).testTag("home_connect_button"),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    color = Color.White.copy(alpha = .18f),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        Icons.Rounded.PowerSettingsNew,
-                        contentDescription = if (connected) "قطع اتصال" else "اتصال",
-                        tint = if (connected) Color(0xFFFF4B45) else Color(0xFF80776B),
-                        modifier = Modifier.size(54.dp)
-                    )
+                    Row(
+                        Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            actionLabel,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
         if (tunnelStatus.lastMessage.isNotBlank() &&
             (tunnelStatus.state == TunnelState.ERROR || tunnelStatus.state == TunnelState.TUN_READY_NO_CORE)
         ) {
-            item { Text(tunnelStatus.lastMessage, color = KianaTheme.colors.danger, fontSize = 13.sp) }
+            item {
+                Text(
+                    tunnelStatus.lastMessage,
+                    color = KianaTheme.colors.danger,
+                    fontSize = 13.sp
+                )
+            }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
