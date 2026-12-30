@@ -98,10 +98,33 @@ jobs:
         run: |
           APK=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
           test -n "$APK"
-          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libhev-socks5-tunnel.so'
-          unzip -l "$APK" | grep -Eq 'lib/arm64-v8a/lib(gojni|v2ray)\.so'
-          unzip -l "$APK" | grep -q 'assets/geoip.dat'
-          unzip -l "$APK" | grep -q 'assets/geosite.dat'
+          # Avoid piping unzip into grep -q under pipefail: grep may exit early
+          # and make unzip report SIGPIPE even when the file is present.
+          unzip -Z1 "$APK" > apk-contents.txt
+          echo "Relevant APK entries:"
+          grep -E '(^|/)(libhev-socks5-tunnel|libgojni|libv2ray)\.so$|^assets/(geoip|geosite)\.dat
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KianaVPN-Xray-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+ apk-contents.txt || true
+          grep -Fxq 'lib/arm64-v8a/libhev-socks5-tunnel.so' apk-contents.txt
+          grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KianaVPN-Xray-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+ apk-contents.txt
+          grep -Fxq 'assets/geoip.dat' apk-contents.txt
+          grep -Fxq 'assets/geosite.dat' apk-contents.txt
           echo "Verified native VPN runtime in $APK"
 
       - name: Upload APK
