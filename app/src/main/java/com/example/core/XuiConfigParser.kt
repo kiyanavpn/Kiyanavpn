@@ -104,6 +104,12 @@ object XuiConfigParser {
         val port = parsed.port.takeIf { it in 1..65535 } ?: 443
         val q = parseQuery(parsed.rawQuery)
         val remark = urlDecode(fragment).ifBlank { "VLESS · $host:$port" }
+        val detectedSecurity = normalizeVlessSecurity(
+            explicit = urlDecode(q["security"].orEmpty()),
+            publicKey = q["pbk"],
+            shortId = q["sid"],
+            sni = q["sni"]
+        )
 
         return ProxyProfileEntity(
             remark = remark,
@@ -125,7 +131,7 @@ object XuiConfigParser {
             quicKey = urlDecode(q["key"].orEmpty()),
             xhttpMode = q["mode"].orEmpty().ifBlank { "auto" },
             xhttpExtra = urlDecode(q["extra"].orEmpty()),
-            security = q["security"].orEmpty().ifBlank { "none" }.lowercase(),
+            security = detectedSecurity,
             sni = urlDecode(q["sni"].orEmpty()),
             alpn = urlDecode(q["alpn"].orEmpty()),
             fingerprint = q["fp"].orEmpty(),
@@ -545,12 +551,40 @@ object XuiConfigParser {
         if (rawQuery.isNullOrBlank()) return emptyMap()
         val map = LinkedHashMap<String, String>()
         for (pair in rawQuery.split('&')) {
+            if (pair.isBlank()) continue
             val eq = pair.indexOf('=')
-            if (eq > 0) {
-                map[pair.substring(0, eq)] = pair.substring(eq + 1)
-            }
+            val rawKey = if (eq >= 0) pair.substring(0, eq) else pair
+            val rawValue = if (eq >= 0) pair.substring(eq + 1) else ""
+            val key = urlDecode(rawKey).trim().lowercase()
+            if (key.isNotEmpty()) map[key] = rawValue
         }
-        return map
+        return map.toMutableMap().apply {
+            putIfAbsent("pbk", this["publickey"] ?: this["public_key"].orEmpty())
+            putIfAbsent("sid", this["shortid"] ?: this["short_id"].orEmpty())
+            putIfAbsent("spx", this["spiderx"] ?: this["spider_x"].orEmpty())
+            putIfAbsent("fp", this["fingerprint"].orEmpty())
+        }
+    }
+
+    private fun normalizeVlessSecurity(
+        explicit: String?,
+        publicKey: String? = null,
+        shortId: String? = null,
+        sni: String? = null,
+        fallback: String = "none"
+    ): String {
+        val value = explicit?.trim()?.lowercase().orEmpty()
+        return when {
+            value in setOf("reality", "realty") -> "reality"
+            value in setOf("tls", "ssl") -> "tls"
+            value in setOf("none", "", "null") &&
+                (!publicKey.isNullOrBlank() || !shortId.isNullOrBlank()) -> "reality"
+            value == "xtls" -> "tls"
+            value.isNotBlank() -> value
+            !publicKey.isNullOrBlank() || !shortId.isNullOrBlank() -> "reality"
+            !sni.isNullOrBlank() -> "tls"
+            else -> fallback
+        }
     }
 
     private fun splitHostPort(raw: String, defaultPort: Int): Pair<String, Int>? {
