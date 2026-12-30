@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">کیانا VPN</string>
+    <string name="vpn_channel_name">وضعیت تونل کیانا</string>
+    <string name="vpn_channel_desc">نمایش وضعیت سرویس و اتصال شبکه کیانا VPN</string>
+    <string name="vpn_notif_title">کیانا VPN</string>
+    <string name="vpn_notif_disconnect">قطع</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "کیانا VPN",
+  "description": "کلاینت و مدیریت حرفه‌ای کانفیگ‌های X-UI و Xray با پشتیبانی از VLESS/Reality، VMess، Trojan، Shadowsocks، WireGuard، Hysteria2 و سابسکریپشن",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
