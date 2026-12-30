@@ -172,7 +172,7 @@ class KianaViewModel(application: Application) : AndroidViewModel(application) {
                 val txDelta = (curr.deviceTxBytes - prev.deviceTxBytes).coerceAtLeast(0L)
                 // Prefer the tunnel's own byte counters: [txPackets, txBytes, rxPackets, rxBytes].
                 val tunnel = if (com.example.vpn.TProxyService.running)
-                    com.example.vpn.TProxyService.TProxyGetStats() else null
+                    com.example.vpn.TProxyService.getStats() else null
                 val rxRate = if (tunnel != null) (tunnel[3] - lastTunnelRx).coerceAtLeast(0L) * 1000L / dtMs
                     else (rxDelta * 1000L) / dtMs
                 val txRate = if (tunnel != null) (tunnel[1] - lastTunnelTx).coerceAtLeast(0L) * 1000L / dtMs
