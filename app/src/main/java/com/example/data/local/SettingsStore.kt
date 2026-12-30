@@ -13,6 +13,7 @@ import com.example.data.model.AccentPalette
 import com.example.data.model.AppSettings
 import com.example.data.model.SplitTunnelMode
 import com.example.data.model.ThemeMode
+import com.example.data.model.UiStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -45,6 +46,7 @@ class SettingsStore(private val context: Context) {
         val SPLIT_PACKAGES = stringSetPreferencesKey("split_packages")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val UI_STYLE = stringPreferencesKey("ui_style")
         val DOMAIN_STRATEGY = stringPreferencesKey("domain_strategy")
         val LOG_LEVEL = stringPreferencesKey("log_level")
     }
@@ -79,6 +81,7 @@ class SettingsStore(private val context: Context) {
                 ?: AccentPalette.JADE,
             themeMode = ThemeMode.entries.firstOrNull { it.key == pref[Keys.THEME_MODE] }
                 ?: ThemeMode.SYSTEM,
+            uiStyle = UiStyle.entries.firstOrNull { it.key == pref[Keys.UI_STYLE] } ?: UiStyle.CLASSIC,
             domainStrategy = pref[Keys.DOMAIN_STRATEGY] ?: "IPIfNonMatch",
             logLevel = pref[Keys.LOG_LEVEL] ?: "warning"
         )
@@ -120,6 +123,7 @@ class SettingsStore(private val context: Context) {
                     ?: AccentPalette.JADE,
                 themeMode = ThemeMode.entries.firstOrNull { it.key == pref[Keys.THEME_MODE] }
                     ?: ThemeMode.SYSTEM,
+            uiStyle = UiStyle.entries.firstOrNull { it.key == pref[Keys.UI_STYLE] } ?: UiStyle.CLASSIC,
                 domainStrategy = pref[Keys.DOMAIN_STRATEGY] ?: "IPIfNonMatch",
                 logLevel = pref[Keys.LOG_LEVEL] ?: "warning"
             )
@@ -147,6 +151,7 @@ class SettingsStore(private val context: Context) {
             pref[Keys.SPLIT_PACKAGES] = next.splitTunnelPackages
             pref[Keys.ACCENT_PALETTE] = next.accentPalette.key
             pref[Keys.THEME_MODE] = next.themeMode.key
+            pref[Keys.UI_STYLE] = next.uiStyle.key
             pref[Keys.DOMAIN_STRATEGY] = next.domainStrategy
             pref[Keys.LOG_LEVEL] = next.logLevel
         }
