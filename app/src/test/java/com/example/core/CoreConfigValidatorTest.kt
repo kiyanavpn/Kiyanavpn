@@ -3,7 +3,12 @@ package com.example.core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class CoreConfigValidatorTest {
     private fun config(socks: Int = 10808, http: Int = 10809) = """
         {"inbounds":[
