@@ -46,12 +46,15 @@ jobs:
           echo "7846eb7f663d1d8ae931034faa7a56cccc82d618c2d029198e6e91a77fd8de1e  app/libs/libv2ray.aar" | sha256sum --check
           curl -fL --retry 3 --retry-all-errors -o app/libs/hev-socks5-tunnel.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.21.0/hev-socks5-tunnel.aar
           echo "1bbdf035cf1185bcff63a3c8396b4949cff8cf385023d3f4d16dff786902ad34  app/libs/hev-socks5-tunnel.aar" | sha256sum --check
+          curl -fL --retry 3 --retry-all-errors -o app/libs/libbox.aar https://github.com/singbox-libbox/libbox-android/releases/download/1.14.12/libbox.aar
+          echo "32afbb74594012878ae6b7cdb54cc964fb5f302de9ab73a1e1ca1c2659d3fa46  app/libs/libbox.aar" | sha256sum --check
           curl -fL --retry 3 --retry-all-errors -o app/src/main/assets/geoip.dat https://github.com/v2fly/geoip/releases/download/202612300344/geoip.dat
           echo "abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579  app/src/main/assets/geoip.dat" | sha256sum --check
           curl -fL --retry 3 --retry-all-errors -o app/src/main/assets/geosite.dat https://github.com/v2fly/domain-list-community/releases/download/20261230035147/dlc.dat
           echo "8013bf08212e9cef6ce714457f6cf8b3608a026f4b5b2bd16b0722ce091d2268  app/src/main/assets/geosite.dat" | sha256sum --check
           test -s app/libs/libv2ray.aar
           test -s app/libs/hev-socks5-tunnel.aar
+          test -s app/libs/libbox.aar
           test -s app/src/main/assets/geoip.dat
           test -s app/src/main/assets/geosite.dat
 
@@ -67,7 +70,9 @@ jobs:
         run: |
           unzip -l app/libs/libv2ray.aar
           unzip -l app/libs/hev-socks5-tunnel.aar
+          unzip -l app/libs/libbox.aar
           unzip -l app/libs/hev-socks5-tunnel.aar | grep -q 'jni/arm64-v8a/libhev-socks5-tunnel.so'
+          unzip -l app/libs/libbox.aar | grep -q 'jni/arm64-v8a/libbox.so'
           unzip -l app/libs/libv2ray.aar | grep -q 'jni/arm64-v8a/'
           test "$(stat -c%s app/src/main/assets/geoip.dat)" -gt 1000000
           test "$(stat -c%s app/src/main/assets/geosite.dat)" -gt 100000
@@ -86,7 +91,48 @@ jobs:
           test -n "$APK"
           unzip -Z1 "$APK" > apk-contents.txt
           echo "Relevant APK entries:"
-          grep -E '(^|/)(libhev-socks5-tunnel|libgojni|libv2ray)\.so$|^assets/(geoip|geosite)\.dat$' apk-contents.txt || true
+          grep -E '(^|/)(libhev-socks5-tunnel|libgojni|libv2ray|libbox)\.so$|^assets/(geoip|geosite)\.dat
+          grep -Fxq 'lib/arm64-v8a/libhev-socks5-tunnel.so' apk-contents.txt
+          grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so
+          grep -Fxq 'assets/geoip.dat' apk-contents.txt
+          grep -Fxq 'assets/geosite.dat' apk-contents.txt
+          echo "Verified native VPN runtime in $APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KianaVPN-1.1.0-dual-engine-arm64-APK
+          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
+          if-no-files-found: error
+          retention-days: 30
+ apk-contents.txt || true
+          grep -Fxq 'lib/arm64-v8a/libhev-socks5-tunnel.so' apk-contents.txt
+          grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so$' apk-contents.txt
+          grep -Fxq 'assets/geoip.dat' apk-contents.txt
+          grep -Fxq 'assets/geosite.dat' apk-contents.txt
+          echo "Verified native VPN runtime in $APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KianaVPN-arm64-APK
+          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
+          if-no-files-found: error
+          retention-days: 14
+ apk-contents.txt
+          grep -Fxq 'lib/arm64-v8a/libbox.so' apk-contents.txt
+          grep -Fxq 'assets/geoip.dat' apk-contents.txt
+          grep -Fxq 'assets/geosite.dat' apk-contents.txt
+          echo "Verified native VPN runtime in $APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KianaVPN-arm64-APK
+          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
+          if-no-files-found: error
+          retention-days: 14
+ apk-contents.txt || true
           grep -Fxq 'lib/arm64-v8a/libhev-socks5-tunnel.so' apk-contents.txt
           grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so$' apk-contents.txt
           grep -Fxq 'assets/geoip.dat' apk-contents.txt
