@@ -53,6 +53,7 @@ object SingBoxCoreBridge {
                 "underNetworkExtension", "underAppStore", "includeAllNetworks", "usePlatformShell", "usePlatformBridge", "usePlatformAutoRedirect" -> false
                 "deviceHostname" -> "${Build.MANUFACTURER} ${Build.MODEL}"
                 "getInterfaces" -> emptyList<Any>()
+                "readWIFIState" -> Class.forName("io.nekohasekai.libbox.WIFIState", true, loader).constructors.first { it.parameterCount == 2 }.newInstance("", "")
                 "localDNSTransport", "findConnectionOwner", "lookupUser" -> null
                 "readSystemSSHHostKey", "lookupSFTPServer" -> ""
                 "openTun" -> error("Android/HEV owns the TUN interface")
@@ -83,6 +84,7 @@ object SingBoxCoreBridge {
         val start = cmd.javaClass.methods.first { it.name == "startOrReloadService" && it.parameterCount == 2 }
         call(start, cmd, config, override)
         Log.i(TAG, "sing-box started")
+        Unit
     }.onFailure { Log.e(TAG, "sing-box start failed", it); stop() }
 
     @Synchronized

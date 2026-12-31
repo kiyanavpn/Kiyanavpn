@@ -64,7 +64,7 @@ object SingBoxConfigBuilder {
                 .put(JSONObject().put("type", "socks").put("tag", "kiana-socks").put("listen", "127.0.0.1").put("listen_port", socksPort).put("users", JSONArray().put(JSONObject().put("username", "kiana").put("password", password))).put("udp", true).put("sniff", true).put("sniff_override_destination", true))
                 .put(JSONObject().put("type", "http").put("tag", "kiana-http").put("listen", "127.0.0.1").put("listen_port", httpPort).put("users", JSONArray().put(JSONObject().put("username", "kiana").put("password", password))).put("sniff", true).put("sniff_override_destination", true)))
             put("outbounds", JSONArray().put(out).put(JSONObject().put("type", "direct").put("tag", "direct")))
-            put("route", JSONObject().put("auto_detect_interface", true).put("final", "proxy").put("rules", JSONArray().put(JSONObject().put("protocol", "dns").put("action", "hijack-dns"))))
+            put("route", JSONObject().put("auto_detect_interface", false).put("final", "proxy").put("rules", JSONArray().put(JSONObject().put("protocol", "dns").put("action", "hijack-dns"))))
         }.toString(2)
     }
 }

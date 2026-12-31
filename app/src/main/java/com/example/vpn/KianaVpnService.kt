@@ -289,6 +289,7 @@ class KianaVpnService : VpnService() {
         generation++
         TProxyService.stop()
         TunnelCoreBridge.stopXrayCore()
+        SingBoxCoreBridge.stop()
         runCatching { tunInterface?.close() }
         tunInterface = null
         super.onDestroy()
