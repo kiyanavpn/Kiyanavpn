@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   build:
-    name: Test and build debug APK with native VPN engines
+    name: Test and build dual-engine debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout source
         uses: actions/checkout@v5
@@ -52,11 +52,18 @@ jobs:
           echo "abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579  app/src/main/assets/geoip.dat" | sha256sum --check
           curl -fL --retry 3 --retry-all-errors -o app/src/main/assets/geosite.dat https://github.com/v2fly/domain-list-community/releases/download/20261230035147/dlc.dat
           echo "8013bf08212e9cef6ce714457f6cf8b3608a026f4b5b2bd16b0722ce091d2268  app/src/main/assets/geosite.dat" | sha256sum --check
-          test -s app/libs/libv2ray.aar
-          test -s app/libs/hev-socks5-tunnel.aar
-          test -s app/libs/libbox.aar
-          test -s app/src/main/assets/geoip.dat
-          test -s app/src/main/assets/geosite.dat
+
+      - name: Verify native AARs and geodata
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -l app/libs/libv2ray.aar | grep -q 'jni/arm64-v8a/'
+          unzip -l app/libs/hev-socks5-tunnel.aar | grep -q 'jni/arm64-v8a/libhev-socks5-tunnel.so'
+          unzip -l app/libs/libbox.aar | grep -q 'jni/arm64-v8a/libbox.so'
+          unzip -p app/libs/libbox.aar classes.jar > /tmp/libbox-classes.jar
+          jar tf /tmp/libbox-classes.jar | grep -q 'io/nekohasekai/libbox/Libbox.class'
+          test "$(stat -c%s app/src/main/assets/geoip.dat)" -gt 1000000
+          test "$(stat -c%s app/src/main/assets/geosite.dat)" -gt 100000
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
@@ -66,37 +73,25 @@ jobs:
           keytool -genkeypair -v -keystore "$GITHUB_WORKSPACE/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           test -s "$GITHUB_WORKSPACE/debug.keystore"
 
-      - name: Verify native libraries and geodata
-        run: |
-          unzip -l app/libs/libv2ray.aar
-          unzip -l app/libs/hev-socks5-tunnel.aar
-          unzip -l app/libs/libbox.aar
-          unzip -l app/libs/hev-socks5-tunnel.aar | grep -q 'jni/arm64-v8a/libhev-socks5-tunnel.so'
-          unzip -l app/libs/libbox.aar | grep -q 'jni/arm64-v8a/libbox.so'
-          unzip -l app/libs/libv2ray.aar | grep -q 'jni/arm64-v8a/'
-          test "$(stat -c%s app/src/main/assets/geoip.dat)" -gt 1000000
-          test "$(stat -c%s app/src/main/assets/geosite.dat)" -gt 100000
-
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Verify APK contains native VPN engines
+      - name: Verify APK contains both cores and HEV
         shell: bash
         run: |
           set -euo pipefail
           APK=$(find app/build/outputs/apk/debug -name '*arm64-v8a*.apk' -print -quit)
           test -n "$APK"
           unzip -Z1 "$APK" > apk-contents.txt
-          echo "Relevant APK entries:"
-          grep -E '(^|/)(libhev-socks5-tunnel|libgojni|libv2ray|libbox)\.so$|^assets/(geoip|geosite)\.dat
           grep -Fxq 'lib/arm64-v8a/libhev-socks5-tunnel.so' apk-contents.txt
-          grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so
+          grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so$' apk-contents.txt
+          grep -Fxq 'lib/arm64-v8a/libbox.so' apk-contents.txt
           grep -Fxq 'assets/geoip.dat' apk-contents.txt
           grep -Fxq 'assets/geosite.dat' apk-contents.txt
-          echo "Verified native VPN runtime in $APK"
+          echo "Verified Xray, sing-box and HEV in $APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -105,44 +100,3 @@ jobs:
           path: app/build/outputs/apk/debug/*arm64-v8a*.apk
           if-no-files-found: error
           retention-days: 30
- apk-contents.txt || true
-          grep -Fxq 'lib/arm64-v8a/libhev-socks5-tunnel.so' apk-contents.txt
-          grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so$' apk-contents.txt
-          grep -Fxq 'assets/geoip.dat' apk-contents.txt
-          grep -Fxq 'assets/geosite.dat' apk-contents.txt
-          echo "Verified native VPN runtime in $APK"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: KianaVPN-arm64-APK
-          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
-          if-no-files-found: error
-          retention-days: 14
- apk-contents.txt
-          grep -Fxq 'lib/arm64-v8a/libbox.so' apk-contents.txt
-          grep -Fxq 'assets/geoip.dat' apk-contents.txt
-          grep -Fxq 'assets/geosite.dat' apk-contents.txt
-          echo "Verified native VPN runtime in $APK"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: KianaVPN-arm64-APK
-          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
-          if-no-files-found: error
-          retention-days: 14
- apk-contents.txt || true
-          grep -Fxq 'lib/arm64-v8a/libhev-socks5-tunnel.so' apk-contents.txt
-          grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so$' apk-contents.txt
-          grep -Fxq 'assets/geoip.dat' apk-contents.txt
-          grep -Fxq 'assets/geosite.dat' apk-contents.txt
-          echo "Verified native VPN runtime in $APK"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: KianaVPN-arm64-APK
-          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
-          if-no-files-found: error
-          retention-days: 14
