@@ -37,6 +37,9 @@ object XrayConfigBuilder {
             } else dnsServers)
         })
 
+        // Speed: Xray's arm64 default buffers only 4 KB per connection (value is in KB).
+        root.put("policy", JSONObject().put("levels", JSONObject().put("0", JSONObject().put("bufferSize", 512))))
+
         // Inbounds
         val inbounds = JSONArray().apply {
             put(JSONObject().apply {

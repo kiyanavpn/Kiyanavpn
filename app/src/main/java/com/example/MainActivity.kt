@@ -126,9 +126,12 @@ class MainActivity : ComponentActivity() {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             KianaVpnTheme(
                 accentPalette = settings.accentPalette,
-                themeMode = settings.themeMode
+                themeMode = settings.themeMode,
+                luxury = settings.uiStyle == com.example.data.model.UiStyle.PREMIUM
             ) {
-                KianaAppRoot(viewModel = viewModel)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.example.ui.components.LocalLuxury provides (settings.uiStyle == com.example.data.model.UiStyle.PREMIUM)
+                ) { KianaAppRoot(viewModel = viewModel) }
                 pendingLink.value?.let { link ->
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { pendingLink.value = null },
@@ -265,10 +268,20 @@ private fun KianaAppRoot(viewModel: KianaViewModel) {
 
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+            topBar = { com.example.ui.components.KianaBrandBar() },
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                if (!isExpanded) {
+                if (!isExpanded && settings.uiStyle == UiStyle.PREMIUM) {
+                    com.example.ui.components.LuxNavBar(
+                        items = listOf(KianaTab.HOME, KianaTab.SERVERS, KianaTab.STORE, KianaTab.SETTINGS)
+                            .map { tab -> Triple(tab.labelFa, currentTab == tab, { currentTab = tab }) },
+                        tags = listOf("nav_home", "nav_servers", "nav_store", "nav_settings"),
+                        connected = tunnelStatus.state == com.example.vpn.TunnelState.CONNECTED_NATIVE,
+                        onPower = ::requestToggleConnect
+                    )
+                } else if (!isExpanded) {
                     Surface(
                         modifier = Modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp),
                         shape = androidx.compose.foundation.shape.CircleShape,

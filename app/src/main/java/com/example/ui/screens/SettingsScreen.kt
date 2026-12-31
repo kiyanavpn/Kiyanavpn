@@ -41,6 +41,16 @@ fun SettingsScreen(
         Text("تنظیمات", fontSize = 28.sp, fontWeight = FontWeight.Black)
         Text("تغییرات شبکه در اتصال بعدی اعمال می‌شوند", fontSize = 13.sp, color = kc.textSecondary)
 
+        Group("موتور اتصال") {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            var turbo by remember { mutableStateOf(com.example.vpn.EnginePrefs.isTurbo(context)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(false to "پایدار (hev)", true to "توربو (Xray TUN)").forEach { (value, name) ->
+                    FilterChip(turbo == value, { turbo = value; com.example.vpn.EnginePrefs.setTurbo(context, value) }, { Text(name) })
+                }
+            }
+            Text("پس از تغییر، قطع و دوباره وصل کنید", fontSize = 12.sp, color = kc.textSecondary)
+        }
         Group("ظاهر") {
             Text("طراحی صفحهٔ اصلی", fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

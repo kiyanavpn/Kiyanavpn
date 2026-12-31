@@ -25,7 +25,9 @@ import com.example.data.model.ProxyProtocol
 import com.example.ui.DiagnosticsState
 import com.example.ui.theme.KianaTheme
 
-private val SunsetBrush = Brush.linearGradient(listOf(Color(0xFFFF8A2A), Color(0xFFFF2E63)))
+private val SunsetBrush: Brush
+    @Composable get() = if (com.example.ui.components.LocalLuxury.current) com.example.ui.components.GoldBrush
+    else Brush.linearGradient(listOf(Color(0xFFFF8A2A), Color(0xFFFF2E63)))
 
 @Composable
 fun ServersScreen(

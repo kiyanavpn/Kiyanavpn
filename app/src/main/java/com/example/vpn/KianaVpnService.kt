@@ -147,22 +147,30 @@ class KianaVpnService : VpnService() {
                 ?: error("ایجاد رابط TUN انجام نشد")
             tunInterface = established
 
-            val coreStart = TunnelCoreBridge.startXrayCore(
+            fun startCore(config: String, fd: Int) = TunnelCoreBridge.startXrayCore(
                 context = applicationContext,
-                configJson = configJson,
-                tunFd = 0
+                configJson = config,
+                tunFd = fd
             ) { _, msg ->
                 if (msg.isNotBlank()) {
                     _runtimeStatus.value = _runtimeStatus.value.copy(lastMessage = msg)
                 }
             }
-            coreStart.getOrThrow()
 
-            TProxyService.start(
-                filesDir, established.fd, mtu, inboundPorts.socksPort,
-                com.example.core.XrayConfigBuilder.proxyPassword
-            )
-            check(TProxyService.running) { "موتور انتقال ترافیک پس از راه‌اندازی فعال نشد" }
+            // Turbo: Xray reads the TUN device itself. If it cannot start, fall back to hev.
+            var turbo = EnginePrefs.isTurbo(applicationContext)
+            if (turbo && startCore(nativeTunConfig(configJson, mtu), established.fd).isFailure) {
+                TunnelCoreBridge.stopXrayCore()
+                turbo = false
+            }
+            if (!turbo) {
+                startCore(configJson, 0).getOrThrow()
+                TProxyService.start(
+                    filesDir, established.fd, mtu, inboundPorts.socksPort,
+                    com.example.core.XrayConfigBuilder.proxyPassword
+                )
+                check(TProxyService.running) { "موتور انتقال ترافیک پس از راه‌اندازی فعال نشد" }
+            }
 
             _runtimeStatus.value = _runtimeStatus.value.copy(lastMessage = "در حال بررسی واقعی مسیر اینترنت…")
             val attempt = generation
@@ -207,6 +215,21 @@ class KianaVpnService : VpnService() {
     }
 
     @Volatile private var generation = 0
+
+    /** Swaps the local SOCKS inbound (fed by hev) for Xray's own TUN inbound. */
+    private fun nativeTunConfig(configJson: String, mtu: Int): String {
+        val root = org.json.JSONObject(configJson)
+        val inbounds = root.getJSONArray("inbounds")
+        for (i in 0 until inbounds.length()) {
+            val inbound = inbounds.getJSONObject(i)
+            if (inbound.optString("tag") != "tun") continue
+            inbound.remove("port")
+            inbound.remove("listen")
+            inbound.put("protocol", "tun")
+            inbound.put("settings", org.json.JSONObject().put("name", "xray0").put("mtu", mtu))
+        }
+        return root.toString()
+    }
 
     /** A real request through the server: null if it fails, else the exit country code. */
     private fun exitCountry(port: Int): String? = runCatching {
