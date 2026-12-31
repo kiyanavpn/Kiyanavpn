@@ -204,6 +204,10 @@ enum class ThemeMode(val key: String, val labelFa: String) {
     DARK("dark", "تاریک")
 }
 
+enum class UiStyle(val key: String, val labelFa: String) {
+    CLASSIC("classic", "طرح کلاسیک"), PREMIUM("premium", "طرح لوکس KIANA")
+}
+
 enum class SplitTunnelMode(val key: String, val labelFa: String) {
     OFF("off", "همه برنامه‌ها"),
     BYPASS("bypass", "دور زدن انتخاب‌شده‌ها"),
@@ -234,6 +238,7 @@ data class AppSettings(
     val splitTunnelPackages: Set<String> = emptySet(),
     val accentPalette: AccentPalette = AccentPalette.JADE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val uiStyle: UiStyle = UiStyle.CLASSIC,
     val domainStrategy: String = "IPIfNonMatch",
     val logLevel: String = "warning"
 )

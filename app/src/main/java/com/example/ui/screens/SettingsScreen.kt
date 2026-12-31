@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.AccentPalette
 import com.example.data.model.AppSettings
 import com.example.data.model.ThemeMode
+import com.example.data.model.UiStyle
 import com.example.ui.theme.KianaTheme
 import com.example.ui.theme.paletteTones
 
@@ -41,6 +42,10 @@ fun SettingsScreen(
         Text("تغییرات شبکه در اتصال بعدی اعمال می‌شوند", fontSize = 13.sp, color = kc.textSecondary)
 
         Group("ظاهر") {
+            Text("طراحی صفحهٔ اصلی", fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                UiStyle.entries.forEach { style -> FilterChip(selected = settings.uiStyle == style, onClick = { set { it.copy(uiStyle = style) } }, label = { Text(style.labelFa) }) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { mode ->
                     FilterChip(settings.themeMode == mode, { set { it.copy(themeMode = mode) } }, { Text(mode.labelFa) })
