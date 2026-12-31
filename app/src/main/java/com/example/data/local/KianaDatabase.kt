@@ -10,6 +10,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.withTransaction
 import com.example.data.model.ProxyProfileEntity
 import com.example.data.model.RoutingRuleEntity
 import com.example.data.model.SubscriptionEntity
@@ -97,6 +98,16 @@ abstract class KianaDatabase : RoomDatabase() {
     abstract fun profileDao(): ProxyProfileDao
     abstract fun subscriptionDao(): SubscriptionDao
     abstract fun routingRuleDao(): RoutingRuleDao
+
+    suspend fun replaceSubscriptionData(
+        subscriptionId: String,
+        profiles: List<ProxyProfileEntity>,
+        subscription: SubscriptionEntity
+    ) = withTransaction {
+        profileDao().deleteBySubscriptionId(subscriptionId)
+        profileDao().upsertAll(profiles)
+        subscriptionDao().upsert(subscription)
+    }
 
     companion object {
         @Volatile

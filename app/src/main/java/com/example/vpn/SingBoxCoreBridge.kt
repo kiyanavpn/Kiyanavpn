@@ -1,5 +1,6 @@
 package com.example.vpn
 
+import com.example.BuildConfig
 import android.net.VpnService
 import android.os.Build
 import android.util.Log
@@ -61,8 +62,8 @@ object SingBoxCoreBridge {
         set(options, "logMaxLines", 1000L)
         set(options, "debug", false)
         set(options, "platformMetadata", """{"os":"Android ${Build.VERSION.RELEASE}","sdk":${Build.VERSION.SDK_INT},"manufacturer":"${Build.MANUFACTURER}","model":"${Build.MODEL}"}""")
-        set(options, "appVersion", "8")
-        set(options, "appMarketingVersion", "1.1.0")
+        set(options, "appVersion", BuildConfig.VERSION_CODE.toString())
+        set(options, "appMarketingVersion", BuildConfig.VERSION_NAME)
         if (!setupDone) {
             call(libbox.methods.first { it.name == "setup" && it.parameterCount == 1 }, null, options)
             setupDone = true
