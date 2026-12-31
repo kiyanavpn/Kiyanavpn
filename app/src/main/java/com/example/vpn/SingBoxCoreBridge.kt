@@ -5,6 +5,7 @@ import android.os.Build
 import android.util.Log
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
+import java.util.Locale
 
 object SingBoxCoreBridge {
     private const val TAG = "KianaSingBox"
@@ -20,6 +21,11 @@ object SingBoxCoreBridge {
         require(isAvailable) { "sing-box native library is missing" }
         val loader = SingBoxCoreBridge::class.java.classLoader!!
         val libbox = Class.forName("io.nekohasekai.libbox.Libbox", true, loader)
+        val seq = Class.forName("go.Seq", true, loader)
+        call(seq.methods.first { it.name == "setContext" && it.parameterCount == 1 }, null, service.applicationContext)
+        runCatching {
+            call(libbox.methods.first { it.name == "setLocale" && it.parameterCount == 1 }, null, Locale.getDefault().toLanguageTag().replace("-", "_"))
+        }
         val setupType = Class.forName("io.nekohasekai.libbox.SetupOptions", true, loader)
         val options = setupType.getDeclaredConstructor().newInstance()
         val work = service.getExternalFilesDir(null) ?: service.filesDir
@@ -29,8 +35,10 @@ object SingBoxCoreBridge {
         set(options, "tempPath", service.cacheDir.absolutePath)
         set(options, "commandServerListenPort", 0)
         set(options, "commandServerSecret", "")
-        set(options, "logMaxLines", 1000)
+        set(options, "fixAndroidStack", true)
+        set(options, "logMaxLines", 1000L)
         set(options, "debug", false)
+        set(options, "platformMetadata", "{\\"os\\":\\"Android ${Build.VERSION.RELEASE}\\",\\"sdk\\":${Build.VERSION.SDK_INT},\\"manufacturer\\":\\" ${Build.MANUFACTURER}\\",\\"model\\":\\" ${Build.MODEL} \\"}")
         set(options, "appVersion", "8")
         set(options, "appMarketingVersion", "1.1.0")
         if (!setupDone) {
