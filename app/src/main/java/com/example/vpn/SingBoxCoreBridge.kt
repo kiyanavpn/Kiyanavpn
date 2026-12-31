@@ -38,7 +38,7 @@ object SingBoxCoreBridge {
         set(options, "fixAndroidStack", true)
         set(options, "logMaxLines", 1000L)
         set(options, "debug", false)
-        set(options, "platformMetadata", "{\\"os\\":\\"Android ${Build.VERSION.RELEASE}\\",\\"sdk\\":${Build.VERSION.SDK_INT},\\"manufacturer\\":\\" ${Build.MANUFACTURER}\\",\\"model\\":\\" ${Build.MODEL} \\"}")
+        set(options, "platformMetadata", """{"os":"Android ${Build.VERSION.RELEASE}","sdk":${Build.VERSION.SDK_INT},"manufacturer":"${Build.MANUFACTURER}","model":"${Build.MODEL}"}""")
         set(options, "appVersion", "8")
         set(options, "appMarketingVersion", "1.1.0")
         if (!setupDone) {
