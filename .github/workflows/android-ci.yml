@@ -41,27 +41,33 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p app/libs app/src/main/assets
+          mkdir -p app/libs app/src/main/assets app/src/main/jniLibs
           curl -fL --retry 3 --retry-all-errors -o app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.6.27/libv2ray.aar
           echo "7846eb7f663d1d8ae931034faa7a56cccc82d618c2d029198e6e91a77fd8de1e  app/libs/libv2ray.aar" | sha256sum --check
           curl -fL --retry 3 --retry-all-errors -o app/libs/hev-socks5-tunnel.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.21.0/hev-socks5-tunnel.aar
           echo "1bbdf035cf1185bcff63a3c8396b4949cff8cf385023d3f4d16dff786902ad34  app/libs/hev-socks5-tunnel.aar" | sha256sum --check
-          curl -fL --retry 3 --retry-all-errors -o app/libs/libbox.aar https://github.com/singbox-libbox/libbox-android/releases/download/1.14.12/libbox.aar
-          echo "32afbb74594012878ae6b7cdb54cc964fb5f302de9ab73a1e1ca1c2659d3fa46  app/libs/libbox.aar" | sha256sum --check
+          curl -fL --retry 3 --retry-all-errors -o /tmp/libbox.aar https://github.com/singbox-libbox/libbox-android/releases/download/1.14.12/libbox.aar
+          echo "32afbb74594012878ae6b7cdb54cc964fb5f302de9ab73a1e1ca1c2659d3fa46  /tmp/libbox.aar" | sha256sum --check
+          mkdir -p /tmp/libbox-aar
+          unzip -q /tmp/libbox.aar -d /tmp/libbox-aar
+          cp /tmp/libbox-aar/classes.jar app/src/main/assets/libbox-classes.jar
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            mkdir -p "app/src/main/jniLibs/$abi"
+            cp "/tmp/libbox-aar/jni/$abi/libbox.so" "app/src/main/jniLibs/$abi/libbox.so"
+          done
           curl -fL --retry 3 --retry-all-errors -o app/src/main/assets/geoip.dat https://github.com/v2fly/geoip/releases/download/202612300344/geoip.dat
           echo "abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579  app/src/main/assets/geoip.dat" | sha256sum --check
           curl -fL --retry 3 --retry-all-errors -o app/src/main/assets/geosite.dat https://github.com/v2fly/domain-list-community/releases/download/20261230035147/dlc.dat
           echo "8013bf08212e9cef6ce714457f6cf8b3608a026f4b5b2bd16b0722ce091d2268  app/src/main/assets/geosite.dat" | sha256sum --check
 
-      - name: Verify native AARs and geodata
+      - name: Verify native libraries and isolated sing-box classes
         shell: bash
         run: |
           set -euo pipefail
-          unzip -l app/libs/libv2ray.aar | grep -q 'jni/arm64-v8a/'
           unzip -l app/libs/hev-socks5-tunnel.aar | grep -q 'jni/arm64-v8a/libhev-socks5-tunnel.so'
-          unzip -l app/libs/libbox.aar | grep -q 'jni/arm64-v8a/libbox.so'
-          unzip -p app/libs/libbox.aar classes.jar > /tmp/libbox-classes.jar
-          jar tf /tmp/libbox-classes.jar | grep -q 'io/nekohasekai/libbox/Libbox.class'
+          unzip -l app/libs/libv2ray.aar | grep -q 'jni/arm64-v8a/'
+          jar tf app/src/main/assets/libbox-classes.jar | grep -q 'io/nekohasekai/libbox/Libbox.class'
+          test -s app/src/main/jniLibs/arm64-v8a/libbox.so
           test "$(stat -c%s app/src/main/assets/geoip.dat)" -gt 1000000
           test "$(stat -c%s app/src/main/assets/geosite.dat)" -gt 100000
 
@@ -89,9 +95,10 @@ jobs:
           grep -Fxq 'lib/arm64-v8a/libhev-socks5-tunnel.so' apk-contents.txt
           grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so$' apk-contents.txt
           grep -Fxq 'lib/arm64-v8a/libbox.so' apk-contents.txt
+          grep -Fxq 'assets/libbox-classes.jar' apk-contents.txt
           grep -Fxq 'assets/geoip.dat' apk-contents.txt
           grep -Fxq 'assets/geosite.dat' apk-contents.txt
-          echo "Verified Xray, sing-box and HEV in $APK"
+          echo "Verified Xray, isolated sing-box and HEV in $APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

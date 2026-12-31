@@ -27,7 +27,7 @@ object TunnelCoreBridge {
 
     fun isXrayAvailable(): Boolean = isClassPresent("libv2ray.Libv2ray")
 
-    fun isSingBoxAvailable(): Boolean = isClassPresent("io.nekohasekai.libbox.Libbox")
+    fun isSingBoxAvailable(): Boolean = SingBoxCoreBridge.isAvailable
 
     fun detectCore(): CoreEngineKind = when {
         isXrayAvailable() -> CoreEngineKind.LIBV2RAY_XRAY

@@ -3,6 +3,8 @@ package com.example.vpn
 import android.net.VpnService
 import android.os.Build
 import android.util.Log
+import dalvik.system.DexClassLoader
+import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
 import java.util.Locale
@@ -11,15 +13,35 @@ object SingBoxCoreBridge {
     private const val TAG = "KianaSingBox"
     @Volatile private var server: Any? = null
     @Volatile private var setupDone = false
+    @Volatile private var libboxLoader: ClassLoader? = null
 
-    val isAvailable: Boolean
-        get() = runCatching { Class.forName("io.nekohasekai.libbox.Libbox"); true }.getOrDefault(false)
+    val isAvailable: Boolean get() = true
+
+    private fun classLoader(service: VpnService): ClassLoader {
+        libboxLoader?.let { return it }
+        synchronized(this) {
+            libboxLoader?.let { return it }
+            val jar = File(service.filesDir, "libbox-classes.jar")
+            if (!jar.exists() || jar.length() == 0L) {
+                service.assets.open("libbox-classes.jar").use { input ->
+                    jar.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            val optimized = File(service.codeCacheDir, "libbox-dex").apply { mkdirs() }
+            return DexClassLoader(
+                jar.absolutePath,
+                optimized.absolutePath,
+                service.applicationInfo.nativeLibraryDir,
+                ClassLoader.getSystemClassLoader()
+            ).also { libboxLoader = it }
+        }
+    }
 
     @Synchronized
     fun start(service: VpnService, config: String, onLog: (String) -> Unit = {}): Result<Unit> = runCatching {
         stop()
         require(isAvailable) { "sing-box native library is missing" }
-        val loader = SingBoxCoreBridge::class.java.classLoader!!
+        val loader = classLoader(service)
         val libbox = Class.forName("io.nekohasekai.libbox.Libbox", true, loader)
         val seq = Class.forName("go.Seq", true, loader)
         call(seq.methods.first { it.name == "setContext" && it.parameterCount == 1 }, null, service.applicationContext)
