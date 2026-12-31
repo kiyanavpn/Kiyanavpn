@@ -11,12 +11,12 @@ enum class CoreEngineKind(val labelFa: String, val detailFa: String) {
         "هسته بومی Xray شناسایی شد و آماده تونل‌سازی کامل ترافیک است."
     ),
     LIBBOX_SINGBOX(
-        "هسته sing-box شناسایی شد",
-        "این نسخه فقط اتصال هسته Xray را راه‌اندازی می‌کند؛ sing-box هنوز اتصال عملیاتی ندارد."
+        "هسته sing-box آماده است",
+        "هسته بومی sing-box برای اجرای کانفیگ‌های سازگار در دسترس است."
     ),
     NOT_BUNDLED(
         "هسته بومی نصب نیست",
-        "این APK فایل libv2ray.aar را ندارد؛ workflow پروژه هنگام ساخت خودکار هسته Xray را دریافت و به APK اضافه می‌کند."
+        "کتابخانه‌های Xray و sing-box در این APK موجود نیستند."
     )
 }
 
@@ -25,16 +25,18 @@ object TunnelCoreBridge {
     @Volatile
     private var activeController: Any? = null
 
-    fun detectCore(): CoreEngineKind {
-        return when {
-            isClassPresent("libv2ray.Libv2ray") -> CoreEngineKind.LIBV2RAY_XRAY
-            isClassPresent("io.nekohasekai.libbox.Libbox") -> CoreEngineKind.LIBBOX_SINGBOX
-            else -> CoreEngineKind.NOT_BUNDLED
-        }
+    fun isXrayAvailable(): Boolean = isClassPresent("libv2ray.Libv2ray")
+
+    fun isSingBoxAvailable(): Boolean = isClassPresent("io.nekohasekai.libbox.Libbox")
+
+    fun detectCore(): CoreEngineKind = when {
+        isXrayAvailable() -> CoreEngineKind.LIBV2RAY_XRAY
+        isSingBoxAvailable() -> CoreEngineKind.LIBBOX_SINGBOX
+        else -> CoreEngineKind.NOT_BUNDLED
     }
 
     val isNativeCoreAvailable: Boolean
-        get() = detectCore() == CoreEngineKind.LIBV2RAY_XRAY
+        get() = isXrayAvailable()
 
     /**
      * Starts the bundled AndroidLibXrayLite (libv2ray.aar) core controller via reflection so the
@@ -132,71 +134,33 @@ object TunnelCoreBridge {
     }.getOrDefault(false)
 
     val githubActionsWorkflowSnippet: String = """
-name: Build Kiana VPN APK with Xray Core
+name: Build Kiana VPN with Xray + sing-box + HEV
 on:
   push:
-    branches: [ main, master ]
-    tags: [ "v*" ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '21'
-      - name: Prepare Android SDK licenses
-        run: |
-          SDK_ROOT="${'$'}{ANDROID_HOME:-${'$'}{ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=${'$'}SDK_ROOT" >> "${'$'}GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=${'$'}SDK_ROOT" >> "${'$'}GITHUB_ENV"
-          if [ -x "${'$'}SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "${'$'}SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          fi
-      - name: Restore debug keystore
-        run: |
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
-            else
-              keytool -genkeypair -v -storetype PKCS12 -keystore debug.keystore \
-                -storepass android -keypass android -alias androiddebugkey \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
-          fi
-      - name: Download libv2ray (AndroidLibXrayLite)
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Download pinned native cores
         run: |
           mkdir -p app/libs
-          curl -fL --retry 3 -o app/libs/libv2ray.aar \
-            https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar
-          echo "228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20  app/libs/libv2ray.aar" \
-            | sha256sum --check
-      - name: Setup Gradle permissions
-        run: sed -i 's/\r$//' gradlew && chmod +x gradlew
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+          curl -fL -o app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.6.27/libv2ray.aar
+          curl -fL -o app/libs/hev-socks5-tunnel.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.21.0/hev-socks5-tunnel.aar
+          curl -fL -o app/libs/libbox.aar https://github.com/singbox-libbox/libbox-android/releases/download/1.14.12/libbox.aar
+      - run: ./gradlew testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: KianaVPN-Xray-Debug-APK
-          path: app/build/outputs/apk/debug/*.apk
-      - name: Publish versioned APK release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${'$'}{{ github.token }}
-        run: |
-          if gh release view "${'$'}GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "${'$'}GITHUB_REF_NAME" app/build/outputs/apk/debug/*.apk --clobber
-          else
-            gh release create "${'$'}GITHUB_REF_NAME" app/build/outputs/apk/debug/*.apk \
-              --title "Kiana VPN ${'$'}GITHUB_REF_NAME" --generate-notes
-          fi
+          name: KianaVPN-final-arm64
+          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
 """.trimIndent()
 }

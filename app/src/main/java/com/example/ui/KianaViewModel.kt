@@ -589,10 +589,18 @@ class KianaViewModel(application: Application) : AndroidViewModel(application) {
                 KianaVpnService.EXTRA_SPLIT_PACKAGES,
                 ArrayList(st.splitTunnelPackages)
             )
-            putExtra(
-                KianaVpnService.EXTRA_CONFIG_JSON,
-                XrayConfigBuilder.buildFullConfigJson(profile, st)
-            )
+            val xrayConfig = XrayConfigBuilder.buildFullConfigJson(profile, st)
+            putExtra(KianaVpnService.EXTRA_CONFIG_JSON, xrayConfig)
+            val singBoxConfig = runCatching {
+                com.example.core.SingBoxConfigBuilder.build(
+                    xrayConfig = xrayConfig,
+                    socksPort = st.socksPort,
+                    httpPort = st.httpPort,
+                    password = XrayConfigBuilder.proxyPassword,
+                    remoteDns = st.remoteDns
+                )
+            }.getOrDefault("")
+            putExtra(KianaVpnService.EXTRA_SINGBOX_CONFIG_JSON, singBoxConfig)
         }
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

@@ -43,13 +43,17 @@ fun SettingsScreen(
 
         Group("موتور اتصال") {
             val context = androidx.compose.ui.platform.LocalContext.current
-            var turbo by remember { mutableStateOf(com.example.vpn.EnginePrefs.isTurbo(context)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(false to "پایدار (hev)", true to "توربو (Xray TUN)").forEach { (value, name) ->
-                    FilterChip(turbo == value, { turbo = value; com.example.vpn.EnginePrefs.setTurbo(context, value) }, { Text(name) })
+            var engine by remember { mutableStateOf(com.example.vpn.EnginePrefs.getEngine(context)) }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.example.vpn.TunnelEngine.entries.forEach { option ->
+                    FilterChip(
+                        selected = engine == option,
+                        onClick = { engine = option; com.example.vpn.EnginePrefs.setEngine(context, option) },
+                        label = { Text(option.labelFa) }
+                    )
                 }
             }
-            Text("پس از تغییر، قطع و دوباره وصل کنید", fontSize = 12.sp, color = kc.textSecondary)
+            Text("Xray و sing-box دو هسته مستقل‌اند؛ پس از تغییر، اتصال را قطع و دوباره برقرار کنید.", fontSize = 12.sp, color = kc.textSecondary)
         }
         Group("ظاهر") {
             Text("طراحی صفحهٔ اصلی", fontWeight = FontWeight.Bold)

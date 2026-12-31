@@ -454,8 +454,9 @@ private fun LogsTab(
 @Composable
 private fun CoreEngineTab(onCopyText: (String, String) -> Unit) {
     val kc = KianaTheme.colors
-    val core = remember { TunnelCoreBridge.detectCore() }
-    val xrayCoreReady = core == CoreEngineKind.LIBV2RAY_XRAY
+    val xrayCoreReady = remember { TunnelCoreBridge.isXrayAvailable() }
+    val singBoxCoreReady = remember { TunnelCoreBridge.isSingBoxAvailable() }
+    val allCoresReady = xrayCoreReady && singBoxCoreReady
     val workflow = TunnelCoreBridge.githubActionsWorkflowSnippet
 
     Column(
@@ -466,26 +467,27 @@ private fun CoreEngineTab(onCopyText: (String, String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         KianaGlassCard(
-            borderColor = if (xrayCoreReady) kc.accent.copy(alpha = 0.5f) else kc.gold.copy(alpha = 0.5f)
+            borderColor = if (allCoresReady) kc.accent.copy(alpha = 0.5f) else kc.gold.copy(alpha = 0.5f)
         ) {
             Text(
-                text = "وضعیت فعلی هسته: ${core.labelFa}",
+                text = "وضعیت موتورهای اتصال",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = if (xrayCoreReady) kc.accent else kc.gold
+                color = if (allCoresReady) kc.accent else kc.gold
             )
             Spacer(modifier = Modifier.height(6.dp))
-            Text(core.detailFa, style = MaterialTheme.typography.bodySmall, color = kc.textSecondary)
+            Text("Xray: " + (if (xrayCoreReady) "آماده" else "موجود نیست") + " · sing-box: " + (if (singBoxCoreReady) "آماده" else "موجود نیست"), style = MaterialTheme.typography.bodySmall, color = kc.textSecondary)
+            Text("موتور انتخاب‌شده از بخش تنظیمات اتصال استفاده می‌شود.", style = MaterialTheme.typography.bodySmall, color = kc.textSecondary)
         }
 
         KianaGlassCard {
             Text(
-                text = "بیلد خودکار هسته Xray با GitHub Actions",
+                text = "ساخت APK با دو هسته Xray و sing-box",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = kc.textPrimary
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Workflow ساخت در مسیر .github/workflows/build.yml موجود است. پس از push یا اجرای دستی آن، هسته Xray دریافت و APK در بخش Artifacts منتشر می‌شود.",
+                text = "در بیلد نهایی، کتابخانه‌های بومی Xray، sing-box و HEV به‌صورت نسخه‌بندی‌شده دریافت و در APK بسته‌بندی می‌شوند.",
                 style = MaterialTheme.typography.bodySmall,
                 color = kc.textSecondary
             )

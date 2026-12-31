@@ -54,7 +54,8 @@ class KianaVpnService : VpnService() {
                 val splitMode = intent.getStringExtra(EXTRA_SPLIT_MODE) ?: "off"
                 val splitPackages = intent.getStringArrayListExtra(EXTRA_SPLIT_PACKAGES).orEmpty()
                 val configJson = intent.getStringExtra(EXTRA_CONFIG_JSON).orEmpty()
-                startTunnel(profileId, remark, dns, mtu, enableIpv6, splitMode, splitPackages, configJson)
+                val singBoxConfigJson = intent.getStringExtra(EXTRA_SINGBOX_CONFIG_JSON).orEmpty()
+                startTunnel(profileId, remark, dns, mtu, enableIpv6, splitMode, splitPackages, configJson, singBoxConfigJson)
             }
         }
         return START_STICKY
@@ -68,9 +69,15 @@ class KianaVpnService : VpnService() {
         enableIpv6: Boolean,
         splitMode: String,
         splitPackages: List<String>,
-        configJson: String
+        configJson: String,
+        singBoxConfigJson: String
     ) {
-        val coreKind = TunnelCoreBridge.detectCore()
+        val selectedEngine = EnginePrefs.getEngine(applicationContext)
+        val coreKind = if (selectedEngine == TunnelEngine.SING_BOX) CoreEngineKind.LIBBOX_SINGBOX else CoreEngineKind.LIBV2RAY_XRAY
+        val selectedCoreAvailable = when (selectedEngine) {
+            TunnelEngine.SING_BOX -> SingBoxCoreBridge.isAvailable
+            TunnelEngine.XRAY_HEV, TunnelEngine.XRAY_TUN -> TunnelCoreBridge.isXrayAvailable()
+        }
         _runtimeStatus.value = TunnelRuntimeStatus(
             state = TunnelState.CONNECTING,
             connectedProfileId = profileId,
@@ -93,25 +100,17 @@ class KianaVpnService : VpnService() {
             startForeground(NOTIF_ID, notification)
         }
 
-        // Only open a blocking tun0 route when a native packet-forwarding core is bundled;
-        // otherwise keep the device's real internet working while transparently reporting readiness!
-        if (coreKind == CoreEngineKind.NOT_BUNDLED) {
-            _runtimeStatus.value = TunnelRuntimeStatus(
-                state = TunnelState.TUN_READY_NO_CORE,
-                connectedProfileId = profileId,
-                connectedRemark = remark,
-                connectedSinceMs = System.currentTimeMillis(),
-                coreKind = coreKind,
-                lastMessage = "مجوز VPN و پیکربندی Xray آماده است (برای تونل‌سازی کامل، libv2ray.aar لازم است)"
-            )
+        if (!selectedCoreAvailable) {
+            stopTunnel("هسته انتخاب‌شده (${coreKind.labelFa}) در این APK نصب نیست", isError = true)
+            stopSelf()
             return
         }
 
         runCatching {
-            // Validate local proxy ports and tags before creating a system-wide TUN.
+            // Validate the shared local SOCKS/HTTP ports before creating a system-wide TUN.
             val inboundPorts = CoreConfigValidator.validate(configJson)
-            if (coreKind != CoreEngineKind.LIBV2RAY_XRAY) {
-                error(coreKind.detailFa)
+            if (selectedEngine == TunnelEngine.SING_BOX) {
+                require(singBoxConfigJson.isNotBlank()) { "پیکربندی sing-box تولید نشده یا این پروتکل هنوز پشتیبانی نمی‌شود" }
             }
             val builder = Builder()
                 .setSession("Kiana VPN")
@@ -142,34 +141,46 @@ class KianaVpnService : VpnService() {
             generation++
             TProxyService.stop()
             TunnelCoreBridge.stopXrayCore()
+            SingBoxCoreBridge.stop()
             tunInterface?.close()
             val established = builder.establish()
                 ?: error("ایجاد رابط TUN انجام نشد")
             tunInterface = established
 
-            fun startCore(config: String, fd: Int) = TunnelCoreBridge.startXrayCore(
+            fun startXray(config: String, fd: Int) = TunnelCoreBridge.startXrayCore(
                 context = applicationContext,
                 configJson = config,
                 tunFd = fd
             ) { _, msg ->
-                if (msg.isNotBlank()) {
-                    _runtimeStatus.value = _runtimeStatus.value.copy(lastMessage = msg)
-                }
+                if (msg.isNotBlank()) _runtimeStatus.value = _runtimeStatus.value.copy(lastMessage = msg)
             }
 
-            // Turbo: Xray reads the TUN device itself. If it cannot start, fall back to hev.
-            var turbo = EnginePrefs.isTurbo(applicationContext)
-            if (turbo && startCore(nativeTunConfig(configJson, mtu), established.fd).isFailure) {
-                TunnelCoreBridge.stopXrayCore()
-                turbo = false
-            }
-            if (!turbo) {
-                startCore(configJson, 0).getOrThrow()
-                TProxyService.start(
-                    filesDir, established.fd, mtu, inboundPorts.socksPort,
-                    com.example.core.XrayConfigBuilder.proxyPassword
-                )
-                check(TProxyService.running) { "موتور انتقال ترافیک پس از راه‌اندازی فعال نشد" }
+            when (selectedEngine) {
+                TunnelEngine.SING_BOX -> {
+                    SingBoxCoreBridge.start(this, singBoxConfigJson) { msg ->
+                        if (msg.isNotBlank()) _runtimeStatus.value = _runtimeStatus.value.copy(lastMessage = msg)
+                    }.getOrThrow()
+                    TProxyService.start(filesDir, established.fd, mtu, inboundPorts.socksPort,
+                        com.example.core.XrayConfigBuilder.proxyPassword)
+                    check(TProxyService.running) { "موتور انتقال ترافیک sing-box فعال نشد" }
+                }
+                TunnelEngine.XRAY_TUN -> {
+                    val nativeResult = startXray(nativeTunConfig(configJson, mtu), established.fd)
+                    if (nativeResult.isFailure) {
+                        TunnelCoreBridge.stopXrayCore()
+                        startXray(configJson, 0).getOrThrow()
+                        TProxyService.start(filesDir, established.fd, mtu, inboundPorts.socksPort,
+                            com.example.core.XrayConfigBuilder.proxyPassword)
+                        check(TProxyService.running) { "موتور انتقال ترافیک Xray فعال نشد" }
+                        _runtimeStatus.value = _runtimeStatus.value.copy(lastMessage = "Xray TUN در دسترس نبود؛ حالت پایدار فعال شد")
+                    }
+                }
+                TunnelEngine.XRAY_HEV -> {
+                    startXray(configJson, 0).getOrThrow()
+                    TProxyService.start(filesDir, established.fd, mtu, inboundPorts.socksPort,
+                        com.example.core.XrayConfigBuilder.proxyPassword)
+                    check(TProxyService.running) { "موتور انتقال ترافیک Xray فعال نشد" }
+                }
             }
 
             _runtimeStatus.value = _runtimeStatus.value.copy(lastMessage = "در حال بررسی واقعی مسیر اینترنت…")
@@ -255,6 +266,7 @@ class KianaVpnService : VpnService() {
         generation++
         TProxyService.stop()
         TunnelCoreBridge.stopXrayCore()
+        SingBoxCoreBridge.stop()
         runCatching { tunInterface?.close() }
         tunInterface = null
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
@@ -348,6 +360,7 @@ class KianaVpnService : VpnService() {
         const val EXTRA_SPLIT_MODE = "split_mode"
         const val EXTRA_SPLIT_PACKAGES = "split_packages"
         const val EXTRA_CONFIG_JSON = "config_json"
+        const val EXTRA_SINGBOX_CONFIG_JSON = "singbox_config_json"
 
         private const val CHANNEL_ID = "kiana_vpn_channel"
         private const val NOTIF_ID = 4401
