@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,12 +18,36 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun KianaBrandBar() {
     if (LocalLuxury.current) {
-        Text(
-            "◆  K I A N A  ◆\nPRIVATE CLUB",
-            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(vertical = 8.dp),
-            textAlign = TextAlign.Center, lineHeight = 24.sp,
-            style = TextStyle(color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Text(
+                "KIANA",
+                style = TextStyle(
+                    color = Gold,
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 19.sp,
+                    letterSpacing = 4.sp
+                )
+            )
+            Surface(
+                modifier = Modifier.padding(start = 9.dp),
+                shape = RoundedCornerShape(50),
+                color = Gold.copy(alpha = 0.12f)
+            ) {
+                Text(
+                    "VPN",
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = Gold,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+            }
+        }
         return
     }
     Text(

@@ -84,7 +84,7 @@ fun KianaVpnTheme(
         ThemeMode.DARK -> true
     }
     val tones = if (luxury) PaletteTones(
-        Color(0xFFD9B76A), Color(0xFF3A2E14), Color(0xFF070605), Color(0xFF13110D), Color(0xFF1D1A13), Color(0xFF4A3E22)
+        Color(0xFF71E0C0), Color(0xFF173B35), Color(0xFF0A1112), Color(0xFF121D1F), Color(0xFF1A292B), Color(0xFF2A3B3D)
     ) else paletteTones(accentPalette, darkTheme)
     val accent = tones.accent
     val accentDim = tones.accentDim
@@ -180,11 +180,7 @@ fun KianaVpnTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = KianaTypography,
-            shapes = if (luxury) androidx.compose.material3.Shapes(
-            small = androidx.compose.foundation.shape.CutCornerShape(8.dp),
-            medium = androidx.compose.foundation.shape.CutCornerShape(14.dp),
-            large = androidx.compose.foundation.shape.CutCornerShape(18.dp)
-        ) else KianaShapes,
+            shapes = KianaShapes,
             content = content
         )
     }
