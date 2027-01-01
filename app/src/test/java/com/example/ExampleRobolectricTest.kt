@@ -1,14 +1,22 @@
 package com.example
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.core.XrayConfigBuilder
 import com.example.core.XuiConfigParser
+import com.example.data.local.KianaDatabase
 import com.example.data.local.SettingsStore
 import com.example.data.model.AppSettings
+import com.example.data.model.ProxyProfileEntity
 import com.example.data.model.ProxyProtocol
+import com.example.data.model.SubscriptionEntity
 import com.example.data.model.ThemeMode
 import com.example.vpn.TunnelCoreBridge
+import com.example.vpn.EnginePrefs
+import com.example.vpn.TunnelEngine
+import com.example.ui.theme.paletteTones
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
@@ -160,6 +168,79 @@ class ExampleRobolectricTest {
 
     store.updateSettings { it.copy(themeMode = ThemeMode.LIGHT) }
     assertEquals(ThemeMode.LIGHT, store.settingsFlow.first().themeMode)
+  }
+
+  @Test
+  fun `all five palettes provide distinct colors in both appearances`() {
+    val darkTones = com.example.data.model.AccentPalette.entries.map { paletteTones(it, dark = true) }
+    val lightTones = com.example.data.model.AccentPalette.entries.map { paletteTones(it, dark = false) }
+
+    assertEquals(5, darkTones.map { it.accent }.distinct().size)
+    assertEquals(5, lightTones.map { it.accent }.distinct().size)
+    assertEquals(5, darkTones.map { it.bg }.distinct().size)
+    assertEquals(5, lightTones.map { it.bg }.distinct().size)
+  }
+
+  @Test
+  fun `connection engine automatically prefers low overhead Xray tunnel`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    context.getSharedPreferences("engine", Context.MODE_PRIVATE).edit()
+      .putString("engine", TunnelEngine.SING_BOX.key)
+      .commit()
+
+    assertEquals(TunnelEngine.XRAY_TUN, EnginePrefs.getEngine(context))
+  }
+
+  @Test
+  fun `subscription refresh keeps previous data when replacement fails`() = runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val database = Room.inMemoryDatabaseBuilder(context, KianaDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    try {
+      val existingProfile = ProxyProfileEntity(
+        id = "existing-profile",
+        remark = "Existing node",
+        protocol = "vless",
+        address = "existing.example",
+        port = 443,
+        subscriptionId = "subscription"
+      )
+      val existingSubscription = SubscriptionEntity(
+        id = "subscription",
+        title = "Old title",
+        url = "https://subscription.example/config"
+      )
+      database.profileDao().upsert(existingProfile)
+      database.subscriptionDao().upsert(existingSubscription)
+      database.openHelper.writableDatabase.execSQL(
+        "CREATE TRIGGER reject_profile_insert BEFORE INSERT ON proxy_profiles " +
+          "BEGIN SELECT RAISE(ABORT, 'forced test failure'); END"
+      )
+
+      val failure = runCatching {
+        database.replaceSubscriptionData(
+          "subscription",
+          listOf(
+            ProxyProfileEntity(
+              id = "new-profile",
+              remark = "New node",
+              protocol = "vless",
+              address = "new.example",
+              port = 443,
+              subscriptionId = "subscription"
+            )
+          ),
+          existingSubscription.copy(title = "New title")
+        )
+      }.exceptionOrNull()
+
+      assertTrue(failure is SQLiteException)
+      assertEquals(listOf(existingProfile), database.profileDao().getAllOnce())
+      assertEquals("Old title", database.subscriptionDao().getAllOnce().single().title)
+    } finally {
+      database.close()
+    }
   }
 
   @Test

@@ -24,23 +24,40 @@ data class PaletteTones(
 )
 
 fun paletteTones(palette: AccentPalette, dark: Boolean): PaletteTones {
-    fun t(a: Long, d: Long, b: Long, c: Long, e: Long, r: Long) =
-        PaletteTones(Color(a), Color(d), Color(b), Color(c), Color(e), Color(r))
-    val (accent, dim) = if (dark) when (palette) {
-        AccentPalette.JADE -> Color(0xFFFF6A3D) to Color(0xFF4A2117)
-        AccentPalette.CYAN -> Color(0xFF4A90FF) to Color(0xFF142B52)
-        AccentPalette.SAFFRON -> Color(0xFFE5AA2E) to Color(0xFF453408)
-        AccentPalette.ROSE -> Color(0xFFFF5C8D) to Color(0xFF4D1730)
-        AccentPalette.VIOLET -> Color(0xFF9C7DFF) to Color(0xFF2D2259)
-    } else when (palette) {
-        AccentPalette.JADE -> Color(0xFFD9461C) to Color(0xFFFFE3D8)
-        AccentPalette.CYAN -> Color(0xFF2563C9) to Color(0xFFDDE9FF)
-        AccentPalette.SAFFRON -> Color(0xFF9A6700) to Color(0xFFFFEDC2)
-        AccentPalette.ROSE -> Color(0xFFC02860) to Color(0xFFFFDCE7)
-        AccentPalette.VIOLET -> Color(0xFF6842D0) to Color(0xFFEAE2FF)
+    val accent = when (palette) {
+        AccentPalette.JADE -> if (dark) Color(0xFF57D9B3) else Color(0xFF087A5A)
+        AccentPalette.CYAN -> if (dark) Color(0xFF77C8FF) else Color(0xFF1769AA)
+        AccentPalette.SAFFRON -> if (dark) Color(0xFFFFC45C) else Color(0xFF8A5A00)
+        AccentPalette.ROSE -> if (dark) Color(0xFFFF82A6) else Color(0xFFAD315B)
+        AccentPalette.VIOLET -> if (dark) Color(0xFFB6A0FF) else Color(0xFF6245B5)
     }
-    return if (dark) PaletteTones(accent, dim, Color(0xFF0F1014), Color(0xFF1B1D25), Color(0xFF252833), Color(0xFF2C303C))
-    else PaletteTones(accent, dim, Color(0xFFF4EEE4), Color(0xFFFFFFFF), Color(0xFFECE4D8), Color(0xFFE4DCCD))
+    val accentDim = when (palette) {
+        AccentPalette.JADE -> if (dark) Color(0xFF173B35) else Color(0xFFD8F3E9)
+        AccentPalette.CYAN -> if (dark) Color(0xFF19364A) else Color(0xFFDDEFFA)
+        AccentPalette.SAFFRON -> if (dark) Color(0xFF44351A) else Color(0xFFFFEFCB)
+        AccentPalette.ROSE -> if (dark) Color(0xFF482332) else Color(0xFFF8DFE7)
+        AccentPalette.VIOLET -> if (dark) Color(0xFF30294A) else Color(0xFFEAE4FA)
+    }
+    val surfaces = when (palette) {
+        AccentPalette.JADE -> if (dark) listOf(0xFF0E1514L, 0xFF17211FL, 0xFF202C29L, 0xFF2B3A36L)
+            else listOf(0xFFF1F7F3L, 0xFFFFFFFFL, 0xFFE7F0EAL, 0xFFD9E5DDL)
+        AccentPalette.CYAN -> if (dark) listOf(0xFF0D1419L, 0xFF17222AL, 0xFF202E38L, 0xFF2C3B46L)
+            else listOf(0xFFF0F5F9L, 0xFFFFFFFFL, 0xFFE5EEF5L, 0xFFD6E2ECL)
+        AccentPalette.SAFFRON -> if (dark) listOf(0xFF17140EL, 0xFF242016L, 0xFF30291BL, 0xFF3D3422L)
+            else listOf(0xFFF8F4EAL, 0xFFFFFFFFL, 0xFFF0E8D8L, 0xFFE4D9C3L)
+        AccentPalette.ROSE -> if (dark) listOf(0xFF171116L, 0xFF241A21L, 0xFF30222BL, 0xFF3D2B36L)
+            else listOf(0xFFF8F1F4L, 0xFFFFFFFFL, 0xFFF0E4E9L, 0xFFE5D6DEL)
+        AccentPalette.VIOLET -> if (dark) listOf(0xFF13121AL, 0xFF1E1C29L, 0xFF292638L, 0xFF353148L)
+            else listOf(0xFFF4F2F9L, 0xFFFFFFFFL, 0xFFECE8F5L, 0xFFDFD9EDL)
+    }
+    return PaletteTones(
+        accent = accent,
+        accentDim = accentDim,
+        bg = Color(surfaces[0]),
+        card = Color(surfaces[1]),
+        elevated = Color(surfaces[2]),
+        rim = Color(surfaces[3])
+    )
 }
 
 @Immutable
@@ -83,9 +100,7 @@ fun KianaVpnTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val tones = if (luxury) PaletteTones(
-        Color(0xFFD9B76A), Color(0xFF3A2E14), Color(0xFF070605), Color(0xFF13110D), Color(0xFF1D1A13), Color(0xFF4A3E22)
-    ) else paletteTones(accentPalette, darkTheme)
+    val tones = paletteTones(accentPalette, darkTheme)
     val accent = tones.accent
     val accentDim = tones.accentDim
 
@@ -95,10 +110,10 @@ fun KianaVpnTheme(
             onPrimary = tones.bg,
             primaryContainer = accentDim,
             onPrimaryContainer = accent,
-            secondary = KianaSaffron,
+            secondary = if (luxury) accent else KianaSaffron,
             onSecondary = ObsidianVoid,
-            secondaryContainer = KianaSaffronDim,
-            onSecondaryContainer = KianaSaffron,
+            secondaryContainer = if (luxury) accentDim else KianaSaffronDim,
+            onSecondaryContainer = if (luxury) accent else KianaSaffron,
             tertiary = KianaCyan,
             onTertiary = ObsidianVoid,
             tertiaryContainer = KianaCyanDim,
@@ -137,11 +152,11 @@ fun KianaVpnTheme(
             onTertiaryContainer = Color(0xFF004D62),
             background = tones.bg,
             onBackground = InkPrimary,
-            surface = PearlSurface,
+            surface = tones.card,
             onSurface = InkPrimary,
             surfaceVariant = tones.elevated,
             onSurfaceVariant = InkSecondary,
-            surfaceContainerLowest = PearlSurface,
+            surfaceContainerLowest = tones.bg,
             surfaceContainerLow = tones.bg,
             surfaceContainer = tones.card,
             surfaceContainerHigh = tones.elevated,
@@ -180,11 +195,7 @@ fun KianaVpnTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = KianaTypography,
-            shapes = if (luxury) androidx.compose.material3.Shapes(
-            small = androidx.compose.foundation.shape.CutCornerShape(8.dp),
-            medium = androidx.compose.foundation.shape.CutCornerShape(14.dp),
-            large = androidx.compose.foundation.shape.CutCornerShape(18.dp)
-        ) else KianaShapes,
+            shapes = KianaShapes,
             content = content
         )
     }

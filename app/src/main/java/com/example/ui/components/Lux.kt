@@ -2,24 +2,32 @@ package com.example.ui.components
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.KianaTheme
 
 val LocalLuxury = staticCompositionLocalOf { false }
-val Gold = Color(0xFFD9B76A)
-val GoldBrush = Brush.linearGradient(listOf(Color(0xFF7A5A1E), Color(0xFFC9A24E), Color(0xFF8A6822)))
+val GoldBrush: androidx.compose.ui.graphics.Brush
+    @Composable get() = androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(KianaTheme.colors.accent, KianaTheme.colors.accent.copy(alpha = 0.78f))
+    )
 
-/** Luxury bottom bar: black plate, gold hairline and a raised diamond that connects. */
 @Composable
 fun LuxNavBar(
     items: List<Triple<String, Boolean, () -> Unit>>,
@@ -27,27 +35,69 @@ fun LuxNavBar(
     connected: Boolean,
     onPower: () -> Unit
 ) {
-    Box(Modifier.fillMaxWidth().background(Color(0xFF070605)).navigationBarsPadding().height(84.dp)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(GoldBrush))
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+    val colors = KianaTheme.colors
+    val icons = listOf(
+        Icons.Rounded.Home,
+        Icons.Rounded.Storage,
+        Icons.Rounded.ShoppingBag,
+        Icons.Rounded.Settings
+    )
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = colors.cardBase,
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.rim)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(68.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             items.forEachIndexed { i, (label, selected, open) ->
-                if (i == 2) Spacer(Modifier.width(86.dp))
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().clickable(onClick = open).testTag(tags[i]),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                if (i == 2) {
+                    Surface(
+                        onClick = onPower,
+                        modifier = Modifier.weight(1f).size(46.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (connected) colors.accent else colors.cardElevated
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.PowerSettingsNew,
+                                contentDescription = if (connected) "قطع اتصال" else "اتصال",
+                                tint = if (connected) Color.White else colors.accent,
+                                modifier = Modifier.size(23.dp)
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    onClick = open,
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag(tags[i]),
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (selected) colors.accent.copy(alpha = 0.13f) else Color.Transparent
                 ) {
-                    Text(if (selected) "◆" else "◇", color = Gold, fontSize = 16.sp)
-                    Text(label, color = if (selected) Gold else Color(0xFF9A8F7A), fontSize = 12.sp,
-                        fontWeight = if (selected) FontWeight.Black else FontWeight.Normal)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            icons.getOrElse(i) { Icons.Rounded.Home },
+                            contentDescription = label,
+                            tint = if (selected) colors.accent else colors.textSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            label,
+                            color = if (selected) colors.accent else colors.textSecondary,
+                            fontSize = 10.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
                 }
             }
         }
-        Box(
-            Modifier.align(Alignment.Center).size(68.dp).clip(CutCornerShape(34.dp))
-                .background(if (connected) GoldBrush else Brush.linearGradient(listOf(Color(0xFF2A241A), Color(0xFF151209))))
-                .border(2.dp, Gold, CutCornerShape(34.dp)).clickable(onClick = onPower),
-            contentAlignment = Alignment.Center
-        ) { Text("⏻", color = Color.White, fontSize = 28.sp) }
     }
 }

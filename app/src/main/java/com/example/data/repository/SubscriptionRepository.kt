@@ -1,8 +1,8 @@
 package com.example.data.repository
 
 import com.example.core.XuiConfigParser
-import com.example.data.local.ProxyProfileDao
-import com.example.data.local.SubscriptionDao
+import com.example.BuildConfig
+import com.example.data.local.KianaDatabase
 import com.example.data.model.ProxyProfileEntity
 import com.example.data.model.SubscriptionEntity
 import kotlinx.coroutines.Dispatchers
@@ -20,9 +20,10 @@ data class SubscriptionSyncResult(
 )
 
 class SubscriptionRepository(
-    private val profileDao: ProxyProfileDao,
-    private val subscriptionDao: SubscriptionDao
+    private val database: KianaDatabase
 ) {
+    private val subscriptionDao = database.subscriptionDao()
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
@@ -37,7 +38,7 @@ class SubscriptionRepository(
             runCatching {
                 val request = Request.Builder()
                     .url(subscription.url.trim())
-                    .header("User-Agent", "KianaVPN/1.0 v2rayNG/1.9.0")
+                    .header("User-Agent", "KianaVPN/${BuildConfig.VERSION_NAME} v2rayNG/1.9.0")
                     .header("Accept", "*/*")
                     .build()
 
@@ -83,10 +84,6 @@ class SubscriptionRepository(
                         error(parsed.errors.firstOrNull() ?: "کانفیگ معتبری در لینک اشتراک یافت نشد")
                     }
 
-                    // Replace nodes belonging to this subscription atomically
-                    profileDao.deleteBySubscriptionId(subscription.id)
-                    profileDao.upsertAll(parsed.profiles)
-
                     val updated = subscription.copy(
                         title = resolvedTitle,
                         uploadBytes = userInfo.upload,
@@ -99,7 +96,7 @@ class SubscriptionRepository(
                         lastUpdatedAt = System.currentTimeMillis(),
                         lastError = null
                     )
-                    subscriptionDao.upsert(updated)
+                    database.replaceSubscriptionData(subscription.id, parsed.profiles, updated)
                     SubscriptionSyncResult(updated, parsed.profiles)
                 }
             }.onFailure { err ->

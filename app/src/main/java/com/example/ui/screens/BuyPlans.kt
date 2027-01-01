@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import android.content.ClipData
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.scale
@@ -25,6 +27,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -37,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.components.KianaGlassCard
+import com.example.ui.components.LocalLuxury
+import com.example.ui.theme.KianaTheme
 
 private data class Plan(val size: String, val price: String, val perGb: String, val tag: String = "")
 
@@ -59,7 +67,17 @@ fun StoreScreen() {
     val plan = plans[selected]
     val message = "سلام، می‌خواهم اشتراک ${plan.size} گیگ کیانا را به مبلغ ${plan.price} هزار تومان بخرم."
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (LocalLuxury.current) {
+        PremiumStoreScreen(
+            selected = selected,
+            onSelect = { selected = it },
+            onBuyTelegram = { order(context, "https://t.me/chatvoyager", message) },
+            onBuyWhatsApp = {
+                order(context, "https://wa.me/989179082316?text=" + Uri.encode(message), message)
+            },
+            onBuySoroush = { order(context, "https://splus.ir/chatvoyager", message) }
+        )
+    } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val dark = Brush.linearGradient(listOf(Color(0xFF231A4A), Color(0xFF4A1942)))
         val gold = Color(0xFFFFD27A)
         Column(
@@ -120,6 +138,103 @@ fun StoreScreen() {
         Text(
             "متن سفارش کپی می‌شود. پشتیبانی: chatvoyager · 09179082316",
             color = colors.onSurfaceVariant, fontSize = 12.sp
+        )
+    }
+}
+
+@Composable
+private fun PremiumStoreScreen(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onBuyTelegram: () -> Unit,
+    onBuyWhatsApp: () -> Unit,
+    onBuySoroush: () -> Unit
+) {
+    val colors = KianaTheme.colors
+    val selectedPlan = plans[selected]
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        KianaGlassCard(cornerRadius = 28.dp, contentPadding = 20.dp) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("KIANA / STORE", color = colors.accent, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                    Text("پلن اینترنت شما", fontSize = 23.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 5.dp))
+                    Text("حجم دلخواه را انتخاب کنید و برای سفارش پیام دهید.", color = colors.textSecondary, fontSize = 13.sp)
+                }
+                Icon(Icons.Rounded.ShoppingBag, null, tint = colors.accent, modifier = Modifier.size(32.dp))
+            }
+        }
+
+        Text("انتخاب حجم", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            itemsIndexed(plans) { index, item ->
+                val isSelected = index == selected
+                Surface(
+                    onClick = { onSelect(index) },
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (isSelected) colors.accentDim else colors.cardBase,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isSelected) colors.accent else colors.rim
+                    )
+                ) {
+                    Column(
+                        Modifier.width(124.dp).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(item.tag, color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("${item.size} GB", fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        Text("${item.price} هزار تومان", fontSize = 12.sp, color = colors.textSecondary)
+                        Text("هر GB: ${item.perGb}", fontSize = 10.sp, color = colors.textMuted)
+                    }
+                }
+            }
+        }
+
+        KianaGlassCard(cornerRadius = 24.dp, contentPadding = 20.dp) {
+            Text("پلن انتخاب‌شده", color = colors.textSecondary, fontSize = 13.sp)
+            Row(
+                Modifier.fillMaxWidth().padding(top = 5.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.Bottom
+            ) {
+                Text("${selectedPlan.size}", fontSize = 48.sp, fontWeight = FontWeight.Black, color = colors.accent)
+                Text(" گیگابایت", modifier = Modifier.padding(start = 7.dp, bottom = 9.dp), fontWeight = FontWeight.Bold)
+                Text(
+                    "${selectedPlan.price} هزار تومان",
+                    modifier = Modifier.weight(1f).padding(bottom = 9.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Bolt, null, tint = colors.gold, modifier = Modifier.size(18.dp))
+                Text("هر گیگ ${selectedPlan.perGb} تومان", color = colors.textSecondary, fontSize = 12.sp)
+            }
+            Button(
+                onClick = onBuyTelegram,
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(52.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Icon(Icons.Rounded.ShoppingBag, null, modifier = Modifier.size(18.dp))
+                Text("  سفارش در تلگرام", fontWeight = FontWeight.Bold)
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(onClick = onBuyWhatsApp, modifier = Modifier.weight(1f)) {
+                    Text("واتساپ")
+                }
+                OutlinedButton(onClick = onBuySoroush, modifier = Modifier.weight(1f)) {
+                    Text("سروش")
+                }
+            }
+        }
+
+        Text(
+            "سفارش پس از بازشدن پیام‌رسان برای شما آماده می‌شود. پشتیبانی: chatvoyager · 09179082316",
+            color = colors.textSecondary,
+            fontSize = 12.sp
         )
     }
 }

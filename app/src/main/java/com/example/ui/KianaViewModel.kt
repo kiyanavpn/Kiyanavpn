@@ -82,7 +82,7 @@ class KianaViewModel(application: Application) : AndroidViewModel(application) {
     private val subscriptionDao = database.subscriptionDao()
     private val routingRuleDao = database.routingRuleDao()
     private val settingsStore = SettingsStore(application)
-    private val subscriptionRepo = SubscriptionRepository(profileDao, subscriptionDao)
+    private val subscriptionRepo = SubscriptionRepository(database)
 
     val profiles: StateFlow<List<ProxyProfileEntity>> = profileDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

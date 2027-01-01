@@ -368,6 +368,9 @@ private fun KianaAppRoot(viewModel: KianaViewModel) {
                                     onOpenSubs = { currentTab = KianaTab.SUBS },
                                     onOpenTools = { toolsInitialTab = 0; currentTab = KianaTab.TOOLS },
                                     onToggleDesign = { viewModel.updateSettings { it.copy(uiStyle = UiStyle.CLASSIC) } },
+                                    subscriptions = subscriptions,
+                                    syncingSubscriptionIds = diagnostics.syncingSubscriptionIds,
+                                    onSyncSubscriptions = viewModel::syncAllSubscriptions,
                                     modifier = contentModifier
                                 )
                             } else {

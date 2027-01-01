@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test and build dual-engine debug APK
+    name: Test and build CPU-specific dual-engine APKs
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -64,10 +64,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          unzip -l app/libs/hev-socks5-tunnel.aar | grep -q 'jni/arm64-v8a/libhev-socks5-tunnel.so'
-          unzip -l app/libs/libv2ray.aar | grep -q 'jni/arm64-v8a/'
           jar tf app/src/main/assets/libbox-classes.jar | grep -q 'io/nekohasekai/libbox/Libbox.class'
-          test -s app/src/main/jniLibs/arm64-v8a/libbox.so
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            unzip -l app/libs/hev-socks5-tunnel.aar | grep -q "jni/$abi/libhev-socks5-tunnel.so"
+            unzip -l app/libs/libv2ray.aar | grep -Eq "jni/$abi/lib(gojni|v2ray)\.so"
+            test -s "app/src/main/jniLibs/$abi/libbox.so"
+          done
           test "$(stat -c%s app/src/main/assets/geoip.dat)" -gt 1000000
           test "$(stat -c%s app/src/main/assets/geosite.dat)" -gt 100000
 
@@ -80,30 +82,57 @@ jobs:
           test -s "$GITHUB_WORKSPACE/debug.keystore"
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testArm32DebugUnitTest testArm64DebugUnitTest testDesktopDebugUnitTest --stacktrace
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleArm32Debug assembleArm64Debug assembleDesktopDebug --stacktrace
 
-      - name: Verify APK contains both cores and HEV
+      - name: Verify each APK contains only its target CPU libraries and all VPN cores
         shell: bash
         run: |
           set -euo pipefail
-          APK=$(find app/build/outputs/apk/debug -name '*arm64-v8a*.apk' -print -quit)
-          test -n "$APK"
-          unzip -Z1 "$APK" > apk-contents.txt
-          grep -Fxq 'lib/arm64-v8a/libhev-socks5-tunnel.so' apk-contents.txt
-          grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so$' apk-contents.txt
-          grep -Fxq 'lib/arm64-v8a/libbox.so' apk-contents.txt
-          grep -Fxq 'assets/libbox-classes.jar' apk-contents.txt
-          grep -Fxq 'assets/geoip.dat' apk-contents.txt
-          grep -Fxq 'assets/geosite.dat' apk-contents.txt
-          echo "Verified Xray, isolated sing-box and HEV in $APK"
+          for flavor in arm32 arm64 desktop; do
+            APK=$(find "app/build/outputs/apk/$flavor/debug" -name '*.apk' -print -quit)
+            test -n "$APK"
+            unzip -Z1 "$APK" > apk-contents.txt
+            case "$flavor" in
+              arm32) abis="armeabi-v7a"; expected_abis="armeabi-v7a" ;;
+              arm64) abis="arm64-v8a"; expected_abis="arm64-v8a" ;;
+              desktop) abis="x86_64"; expected_abis="x86_64" ;;
+            esac
+            for abi in $abis; do
+              grep -Fxq "lib/$abi/libhev-socks5-tunnel.so" apk-contents.txt
+              grep -Eq "^lib/$abi/lib(gojni|v2ray)\.so$" apk-contents.txt
+              grep -Fxq "lib/$abi/libbox.so" apk-contents.txt
+            done
+            actual_abis=$(grep -E '^lib/[^/]+/[^/]+\.so$' apk-contents.txt | cut -d/ -f2 | sort -u | paste -sd ' ')
+            test "$actual_abis" = "$expected_abis"
+            grep -Fxq 'assets/libbox-classes.jar' apk-contents.txt
+            grep -Fxq 'assets/geoip.dat' apk-contents.txt
+            grep -Fxq 'assets/geosite.dat' apk-contents.txt
+            echo "Verified $flavor APK: $APK"
+          done
 
-      - name: Upload APK
+      - name: Upload ARM32 APK
         uses: actions/upload-artifact@v4
         with:
-          name: KianaVPN-1.1.0-dual-engine-arm64-APK
-          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
+          name: KianaVPN-1.2.0-arm32-APK
+          path: app/build/outputs/apk/arm32/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload ARM64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KianaVPN-1.2.0-arm64-APK
+          path: app/build/outputs/apk/arm64/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload x86_64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KianaVPN-1.2.0-x86_64-APK
+          path: app/build/outputs/apk/desktop/debug/*.apk
           if-no-files-found: error
           retention-days: 30

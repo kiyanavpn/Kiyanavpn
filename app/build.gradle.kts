@@ -16,18 +16,31 @@ android {
     applicationId = "com.aistudio.kianavpn.xqvzkt"
     minSdk = 29
     targetSdk = 37
-    versionCode = 8
-    versionName = "1.1.0"
+    versionCode = 10
+    versionName = "1.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
-  splits {
-    abi {
-      isEnable = true
-      reset()
-      include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-      isUniversalApk = false
+  flavorDimensions += "cpu"
+  productFlavors {
+    create("arm32") {
+      dimension = "cpu"
+      ndk { abiFilters += "armeabi-v7a" }
+    }
+    create("arm64") {
+      dimension = "cpu"
+      ndk { abiFilters += "arm64-v8a" }
+    }
+    create("desktop") {
+      dimension = "cpu"
+      ndk { abiFilters += "x86_64" }
+    }
+  }
+
+  packaging {
+    jniLibs {
+      useLegacyPackaging = true
     }
   }
 
