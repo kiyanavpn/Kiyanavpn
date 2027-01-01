@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test and build dual-engine debug APK
+    name: Test and build universal dual-engine debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -64,10 +64,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          unzip -l app/libs/hev-socks5-tunnel.aar | grep -q 'jni/arm64-v8a/libhev-socks5-tunnel.so'
-          unzip -l app/libs/libv2ray.aar | grep -q 'jni/arm64-v8a/'
           jar tf app/src/main/assets/libbox-classes.jar | grep -q 'io/nekohasekai/libbox/Libbox.class'
-          test -s app/src/main/jniLibs/arm64-v8a/libbox.so
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            unzip -l app/libs/hev-socks5-tunnel.aar | grep -q "jni/$abi/libhev-socks5-tunnel.so"
+            unzip -l app/libs/libv2ray.aar | grep -Eq "jni/$abi/lib(gojni|v2ray)\.so"
+            test -s "app/src/main/jniLibs/$abi/libbox.so"
+          done
           test "$(stat -c%s app/src/main/assets/geoip.dat)" -gt 1000000
           test "$(stat -c%s app/src/main/assets/geosite.dat)" -gt 100000
 
@@ -85,25 +87,27 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Verify APK contains both cores and HEV
+      - name: Verify universal APK contains all supported ABIs and VPN cores
         shell: bash
         run: |
           set -euo pipefail
-          APK=$(find app/build/outputs/apk/debug -name '*arm64-v8a*.apk' -print -quit)
+          APK=$(find app/build/outputs/apk/debug -name '*universal*.apk' -print -quit)
           test -n "$APK"
           unzip -Z1 "$APK" > apk-contents.txt
-          grep -Fxq 'lib/arm64-v8a/libhev-socks5-tunnel.so' apk-contents.txt
-          grep -Eq '^lib/arm64-v8a/lib(gojni|v2ray)\.so$' apk-contents.txt
-          grep -Fxq 'lib/arm64-v8a/libbox.so' apk-contents.txt
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            grep -Fxq "lib/$abi/libhev-socks5-tunnel.so" apk-contents.txt
+            grep -Eq "^lib/$abi/lib(gojni|v2ray)\.so$" apk-contents.txt
+            grep -Fxq "lib/$abi/libbox.so" apk-contents.txt
+          done
           grep -Fxq 'assets/libbox-classes.jar' apk-contents.txt
           grep -Fxq 'assets/geoip.dat' apk-contents.txt
           grep -Fxq 'assets/geosite.dat' apk-contents.txt
-          echo "Verified Xray, isolated sing-box and HEV in $APK"
+          echo "Verified Xray, isolated sing-box and HEV for all supported ABIs in $APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: KianaVPN-1.2.0-dual-engine-arm64-APK
-          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
+          name: KianaVPN-1.2.0-universal-APK
+          path: app/build/outputs/apk/debug/*universal*.apk
           if-no-files-found: error
           retention-days: 30
