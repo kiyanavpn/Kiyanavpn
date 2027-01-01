@@ -113,13 +113,26 @@ jobs:
             echo "Verified $flavor APK: $APK"
           done
 
-      - name: Upload APK
+      - name: Upload ARM32 APK
         uses: actions/upload-artifact@v4
         with:
-          name: KianaVPN-1.2.0-CPU-specific-APKs
-          path: |
-            app/build/outputs/apk/arm32/debug/*.apk
-            app/build/outputs/apk/arm64/debug/*.apk
-            app/build/outputs/apk/desktop/debug/*.apk
+          name: KianaVPN-1.2.0-arm32-APK
+          path: app/build/outputs/apk/arm32/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload ARM64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KianaVPN-1.2.0-arm64-APK
+          path: app/build/outputs/apk/arm64/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload x86_64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KianaVPN-1.2.0-x86_64-APK
+          path: app/build/outputs/apk/desktop/debug/*.apk
           if-no-files-found: error
           retention-days: 30
