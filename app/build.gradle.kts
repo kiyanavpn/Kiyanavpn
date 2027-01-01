@@ -32,11 +32,9 @@ android {
       dimension = "cpu"
       ndk { abiFilters += "arm64-v8a" }
     }
-    create("x86") {
+    create("desktop") {
       dimension = "cpu"
-      ndk {
-        abiFilters += listOf("x86", "x86_64")
-      }
+      ndk { abiFilters += "x86_64" }
     }
   }
 

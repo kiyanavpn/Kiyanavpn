@@ -82,23 +82,23 @@ jobs:
           test -s "$GITHUB_WORKSPACE/debug.keystore"
 
       - name: Run unit tests
-        run: ./gradlew testArm32DebugUnitTest testArm64DebugUnitTest testX86DebugUnitTest --stacktrace
+        run: ./gradlew testArm32DebugUnitTest testArm64DebugUnitTest testDesktopDebugUnitTest --stacktrace
 
       - name: Build debug APK
-        run: ./gradlew assembleArm32Debug assembleArm64Debug assembleX86Debug --stacktrace
+        run: ./gradlew assembleArm32Debug assembleArm64Debug assembleDesktopDebug --stacktrace
 
       - name: Verify each APK contains only its target CPU libraries and all VPN cores
         shell: bash
         run: |
           set -euo pipefail
-          for flavor in arm32 arm64 x86; do
+          for flavor in arm32 arm64 desktop; do
             APK=$(find "app/build/outputs/apk/$flavor/debug" -name '*.apk' -print -quit)
             test -n "$APK"
             unzip -Z1 "$APK" > apk-contents.txt
             case "$flavor" in
               arm32) abis="armeabi-v7a"; expected_abis="armeabi-v7a" ;;
               arm64) abis="arm64-v8a"; expected_abis="arm64-v8a" ;;
-              x86) abis="x86 x86_64"; expected_abis="x86 x86_64" ;;
+              desktop) abis="x86_64"; expected_abis="x86_64" ;;
             esac
             for abi in $abis; do
               grep -Fxq "lib/$abi/libhev-socks5-tunnel.so" apk-contents.txt
@@ -120,6 +120,6 @@ jobs:
           path: |
             app/build/outputs/apk/arm32/debug/*.apk
             app/build/outputs/apk/arm64/debug/*.apk
-            app/build/outputs/apk/x86/debug/*.apk
+            app/build/outputs/apk/desktop/debug/*.apk
           if-no-files-found: error
           retention-days: 30
