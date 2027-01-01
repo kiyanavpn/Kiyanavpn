@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test and build universal dual-engine debug APK
+    name: Test and build CPU-specific dual-engine APKs
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -85,29 +85,41 @@ jobs:
         run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleArm32Debug assembleArm64Debug assembleX86Debug --stacktrace
 
-      - name: Verify universal APK contains all supported ABIs and VPN cores
+      - name: Verify each APK contains only its target CPU libraries and all VPN cores
         shell: bash
         run: |
           set -euo pipefail
-          APK=$(find app/build/outputs/apk/debug -name '*universal*.apk' -print -quit)
-          test -n "$APK"
-          unzip -Z1 "$APK" > apk-contents.txt
-          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
-            grep -Fxq "lib/$abi/libhev-socks5-tunnel.so" apk-contents.txt
-            grep -Eq "^lib/$abi/lib(gojni|v2ray)\.so$" apk-contents.txt
-            grep -Fxq "lib/$abi/libbox.so" apk-contents.txt
+          for flavor in arm32 arm64 x86; do
+            APK=$(find "app/build/outputs/apk/$flavor/debug" -name '*.apk' -print -quit)
+            test -n "$APK"
+            unzip -Z1 "$APK" > apk-contents.txt
+            case "$flavor" in
+              arm32) abis="armeabi-v7a"; expected_abis="armeabi-v7a" ;;
+              arm64) abis="arm64-v8a"; expected_abis="arm64-v8a" ;;
+              x86) abis="x86 x86_64"; expected_abis="x86 x86_64" ;;
+            esac
+            for abi in $abis; do
+              grep -Fxq "lib/$abi/libhev-socks5-tunnel.so" apk-contents.txt
+              grep -Eq "^lib/$abi/lib(gojni|v2ray)\.so$" apk-contents.txt
+              grep -Fxq "lib/$abi/libbox.so" apk-contents.txt
+            done
+            actual_abis=$(grep -E '^lib/[^/]+/[^/]+\.so$' apk-contents.txt | cut -d/ -f2 | sort -u | paste -sd ' ')
+            test "$actual_abis" = "$expected_abis"
+            grep -Fxq 'assets/libbox-classes.jar' apk-contents.txt
+            grep -Fxq 'assets/geoip.dat' apk-contents.txt
+            grep -Fxq 'assets/geosite.dat' apk-contents.txt
+            echo "Verified $flavor APK: $APK"
           done
-          grep -Fxq 'assets/libbox-classes.jar' apk-contents.txt
-          grep -Fxq 'assets/geoip.dat' apk-contents.txt
-          grep -Fxq 'assets/geosite.dat' apk-contents.txt
-          echo "Verified Xray, isolated sing-box and HEV for all supported ABIs in $APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: KianaVPN-1.2.0-universal-APK
-          path: app/build/outputs/apk/debug/*universal*.apk
+          name: KianaVPN-1.2.0-CPU-specific-APKs
+          path: |
+            app/build/outputs/apk/arm32/debug/*.apk
+            app/build/outputs/apk/arm64/debug/*.apk
+            app/build/outputs/apk/x86/debug/*.apk
           if-no-files-found: error
           retention-days: 30

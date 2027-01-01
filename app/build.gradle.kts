@@ -22,12 +22,21 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
-  splits {
-    abi {
-      isEnable = true
-      reset()
-      include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-      isUniversalApk = true
+  flavorDimensions += "cpu"
+  productFlavors {
+    create("arm32") {
+      dimension = "cpu"
+      ndk { abiFilters += "armeabi-v7a" }
+    }
+    create("arm64") {
+      dimension = "cpu"
+      ndk { abiFilters += "arm64-v8a" }
+    }
+    create("x86") {
+      dimension = "cpu"
+      ndk {
+        abiFilters += listOf("x86", "x86_64")
+      }
     }
   }
 
