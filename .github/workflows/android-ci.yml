@@ -82,7 +82,7 @@ jobs:
           test -s "$GITHUB_WORKSPACE/debug.keystore"
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testArm32DebugUnitTest testArm64DebugUnitTest testX86DebugUnitTest --stacktrace
 
       - name: Build debug APK
         run: ./gradlew assembleArm32Debug assembleArm64Debug assembleX86Debug --stacktrace
