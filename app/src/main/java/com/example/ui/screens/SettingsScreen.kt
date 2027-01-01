@@ -9,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -17,6 +16,8 @@ import com.example.data.model.AccentPalette
 import com.example.data.model.AppSettings
 import com.example.data.model.ThemeMode
 import com.example.data.model.UiStyle
+import com.example.ui.components.KianaGlassCard
+import com.example.ui.components.LocalLuxury
 import com.example.ui.theme.KianaTheme
 import com.example.ui.theme.paletteTones
 
@@ -38,46 +39,87 @@ fun SettingsScreen(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("تنظیمات", fontSize = 28.sp, fontWeight = FontWeight.Black)
-        Text("تغییرات شبکه در اتصال بعدی اعمال می‌شوند", fontSize = 13.sp, color = kc.textSecondary)
-
-        Group("موتور اتصال") {
-            val context = androidx.compose.ui.platform.LocalContext.current
-            var engine by remember { mutableStateOf(com.example.vpn.EnginePrefs.getEngine(context)) }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.example.vpn.TunnelEngine.entries.forEach { option ->
-                    FilterChip(
-                        selected = engine == option,
-                        onClick = { engine = option; com.example.vpn.EnginePrefs.setEngine(context, option) },
-                        label = { Text(option.labelFa) }
-                    )
-                }
+        if (LocalLuxury.current) {
+            KianaGlassCard(cornerRadius = 26.dp, contentPadding = 20.dp) {
+                Text("KIANA / PREFERENCES", color = kc.accent, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                Text("فضای شخصی شما", fontSize = 25.sp, fontWeight = FontWeight.Black)
+                Text("ظاهر، اتصال و رفتار شبکه را مطابق نیازتان تنظیم کنید.", fontSize = 13.sp, color = kc.textSecondary)
             }
-            Text("Xray و sing-box دو هسته مستقل‌اند؛ پس از تغییر، اتصال را قطع و دوباره برقرار کنید.", fontSize = 12.sp, color = kc.textSecondary)
+        } else {
+            Text("تنظیمات", fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Text("تغییرات شبکه در اتصال بعدی اعمال می‌شوند", fontSize = 13.sp, color = kc.textSecondary)
+        }
+
+        Group("اتصال هوشمند") {
+            Text("بهینه‌سازی خودکار برای هر اتصال", fontWeight = FontWeight.Bold)
+            Text(
+                "کیانا مسیر کم‌واسطهٔ Xray TUN را انتخاب می‌کند و اگر راه‌اندازی آن ناموفق باشد، خودکار به HEV پایدار برمی‌گردد. سرعت نهایی به کیفیت سرور و شبکه هم وابسته است.",
+                fontSize = 12.sp,
+                color = kc.textSecondary
+            )
         }
         Group("ظاهر") {
-            Text("طراحی صفحهٔ اصلی", fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                UiStyle.entries.forEach { style -> FilterChip(selected = settings.uiStyle == style, onClick = { set { it.copy(uiStyle = style) } }, label = { Text(style.labelFa) }) }
+            Text(if (LocalLuxury.current) "هویت رابط" else "طراحی صفحهٔ اصلی", fontWeight = FontWeight.Bold)
+            if (LocalLuxury.current) {
+                UiStyle.entries.forEach { style ->
+                    Surface(
+                        onClick = { set { it.copy(uiStyle = style) } },
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (settings.uiStyle == style) kc.accentDim else kc.cardElevated,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (settings.uiStyle == style) kc.accent else kc.rim
+                        )
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(12.dp).clip(CircleShape).background(if (style == UiStyle.PREMIUM) kc.accent else kc.gold))
+                            Text(style.labelFa, Modifier.weight(1f).padding(start = 10.dp), fontWeight = FontWeight.Bold)
+                            if (settings.uiStyle == style) Text("فعال", color = kc.accent, fontSize = 12.sp)
+                        }
+                    }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    UiStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = settings.uiStyle == style,
+                            onClick = { set { it.copy(uiStyle = style) } },
+                            label = { Text(style.labelFa) }
+                        )
+                    }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { mode ->
                     FilterChip(settings.themeMode == mode, { set { it.copy(themeMode = mode) } }, { Text(mode.labelFa) })
                 }
             }
-            val dark = MaterialTheme.colorScheme.background.red < 0.5f
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            val paletteDark = LocalLuxury.current || when (settings.themeMode) {
+                ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AccentPalette.entries.forEach { palette ->
-                    Column(
-                        Modifier.clickable { set { it.copy(accentPalette = palette) } }.padding(4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape).background(paletteTones(palette, dark).accent)
-                                .border(if (settings.accentPalette == palette) 3.dp else 0.dp,
-                                    if (settings.accentPalette == palette) kc.textPrimary else Color.Transparent, CircleShape)
+                    val tones = paletteTones(palette, paletteDark)
+                    Surface(
+                        onClick = { set { it.copy(accentPalette = palette) } },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(15.dp),
+                        color = if (settings.accentPalette == palette) tones.accentDim else kc.cardElevated,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (settings.accentPalette == palette) tones.accent else kc.rim
                         )
-                        Text(palette.labelFa, fontSize = 12.sp)
+                    ) {
+                        Column(
+                            Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(Modifier.size(22.dp).clip(CircleShape).background(tones.accent).border(2.dp, tones.rim, CircleShape))
+                            Text(palette.labelFa, fontSize = 10.sp, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -177,10 +219,19 @@ private class Field(val title: String, val initial: String, val valid: (String) 
 
 @Composable
 private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = KianaTheme.colors.cardBase, shadowElevation = 3.dp) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, fontWeight = FontWeight.Black, color = KianaTheme.colors.accent)
-            content()
+    if (LocalLuxury.current) {
+        KianaGlassCard(cornerRadius = 22.dp, contentPadding = 18.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(title, fontWeight = FontWeight.Black, color = KianaTheme.colors.accent, fontSize = 16.sp)
+                content()
+            }
+        }
+    } else {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = KianaTheme.colors.cardBase, shadowElevation = 3.dp) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(title, fontWeight = FontWeight.Black, color = KianaTheme.colors.accent)
+                content()
+            }
         }
     }
 }

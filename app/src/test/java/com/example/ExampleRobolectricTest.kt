@@ -14,6 +14,9 @@ import com.example.data.model.ProxyProtocol
 import com.example.data.model.SubscriptionEntity
 import com.example.data.model.ThemeMode
 import com.example.vpn.TunnelCoreBridge
+import com.example.vpn.EnginePrefs
+import com.example.vpn.TunnelEngine
+import com.example.ui.theme.paletteTones
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
@@ -165,6 +168,27 @@ class ExampleRobolectricTest {
 
     store.updateSettings { it.copy(themeMode = ThemeMode.LIGHT) }
     assertEquals(ThemeMode.LIGHT, store.settingsFlow.first().themeMode)
+  }
+
+  @Test
+  fun `all five palettes provide distinct colors in both appearances`() {
+    val darkTones = com.example.data.model.AccentPalette.entries.map { paletteTones(it, dark = true) }
+    val lightTones = com.example.data.model.AccentPalette.entries.map { paletteTones(it, dark = false) }
+
+    assertEquals(5, darkTones.map { it.accent }.distinct().size)
+    assertEquals(5, lightTones.map { it.accent }.distinct().size)
+    assertEquals(5, darkTones.map { it.bg }.distinct().size)
+    assertEquals(5, lightTones.map { it.bg }.distinct().size)
+  }
+
+  @Test
+  fun `connection engine automatically prefers low overhead Xray tunnel`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    context.getSharedPreferences("engine", Context.MODE_PRIVATE).edit()
+      .putString("engine", TunnelEngine.SING_BOX.key)
+      .commit()
+
+    assertEquals(TunnelEngine.XRAY_TUN, EnginePrefs.getEngine(context))
   }
 
   @Test

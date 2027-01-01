@@ -23,10 +23,10 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.theme.KianaTheme
 
 val LocalLuxury = staticCompositionLocalOf { false }
-val Gold = Color(0xFF71E0C0)
-val GoldBrush = androidx.compose.ui.graphics.Brush.linearGradient(
-    listOf(Color(0xFF71E0C0), Color(0xFF35B895))
-)
+val GoldBrush: androidx.compose.ui.graphics.Brush
+    @Composable get() = androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(KianaTheme.colors.accent, KianaTheme.colors.accent.copy(alpha = 0.78f))
+    )
 
 @Composable
 fun LuxNavBar(

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun KianaBrandBar() {
     if (LocalLuxury.current) {
+        val accent = com.example.ui.theme.KianaTheme.colors.accent
         Row(
             modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.Center,
@@ -26,7 +27,7 @@ fun KianaBrandBar() {
             Text(
                 "KIANA",
                 style = TextStyle(
-                    color = Gold,
+                    color = accent,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Black,
                     fontSize = 19.sp,
@@ -36,12 +37,12 @@ fun KianaBrandBar() {
             Surface(
                 modifier = Modifier.padding(start = 9.dp),
                 shape = RoundedCornerShape(50),
-                color = Gold.copy(alpha = 0.12f)
+                color = accent.copy(alpha = 0.12f)
             ) {
                 Text(
                     "VPN",
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = Gold,
+                    color = accent,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp

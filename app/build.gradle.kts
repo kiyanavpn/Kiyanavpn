@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.kianavpn.xqvzkt"
     minSdk = 29
     targetSdk = 37
-    versionCode = 9
-    versionName = "1.1.1"
+    versionCode = 10
+    versionName = "1.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

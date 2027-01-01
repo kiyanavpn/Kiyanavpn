@@ -8,20 +8,10 @@ enum class TunnelEngine(val key: String, val labelFa: String) {
     SING_BOX("singbox", "sing-box")
 }
 
-/** User-selected proxy core. HEV forwards Android TUN packets to the selected local SOCKS core. */
+/** Selects the low-overhead Xray TUN path; the VPN service falls back to HEV if startup fails. */
 object EnginePrefs {
-    private fun prefs(c: Context) = c.getSharedPreferences("engine", Context.MODE_PRIVATE)
-
-    fun getEngine(c: Context): TunnelEngine {
-        val stored = prefs(c).getString("engine", null)
-        if (stored != null) return TunnelEngine.entries.firstOrNull { it.key == stored } ?: TunnelEngine.XRAY_HEV
-        return if (prefs(c).getBoolean("turbo", false)) TunnelEngine.XRAY_TUN else TunnelEngine.XRAY_HEV
-    }
-
-    fun setEngine(c: Context, engine: TunnelEngine) {
-        prefs(c).edit().putString("engine", engine.key).putBoolean("turbo", engine == TunnelEngine.XRAY_TUN).apply()
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun getEngine(c: Context): TunnelEngine = TunnelEngine.XRAY_TUN
 
     fun isTurbo(c: Context): Boolean = getEngine(c) == TunnelEngine.XRAY_TUN
-    fun setTurbo(c: Context, value: Boolean) = setEngine(c, if (value) TunnelEngine.XRAY_TUN else TunnelEngine.XRAY_HEV)
 }

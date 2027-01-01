@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.ProxyProfileEntity
 import com.example.data.model.ProxyProtocol
 import com.example.ui.DiagnosticsState
+import com.example.ui.components.KianaGlassCard
+import com.example.ui.components.LocalLuxury
+import com.example.ui.components.protocolColor
 import com.example.ui.theme.KianaTheme
 
 private val SunsetBrush: Brush
@@ -71,14 +74,29 @@ fun ServersScreen(
     }
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("سرورها", fontSize = 28.sp, fontWeight = FontWeight.Black)
-                Text("${shown.size} از ${profiles.size} کانفیگ", fontSize = 13.sp, color = kc.textSecondary)
+        if (LocalLuxury.current) {
+            KianaGlassCard(cornerRadius = 24.dp, contentPadding = 16.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("KIANA / NODES", color = kc.accent, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        Text("نقاط اتصال", fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        Text("${shown.size} از ${profiles.size} سرور", fontSize = 12.sp, color = kc.textSecondary)
+                    }
+                    IconButton(onClick = onOpenQrScanner) { Icon(Icons.Rounded.QrCodeScanner, "اسکن QR", tint = kc.accent) }
+                    IconButton(onClick = onPasteClick) { Icon(Icons.Rounded.ContentPaste, "چسباندن از کلیپ‌بورد", tint = kc.accent) }
+                    IconButton(onClick = onAddClick) { Icon(Icons.Rounded.Add, "افزودن", tint = kc.accent) }
+                }
             }
-            IconButton(onClick = onOpenQrScanner) { Icon(Icons.Rounded.QrCodeScanner, "اسکن QR") }
-            IconButton(onClick = onPasteClick) { Icon(Icons.Rounded.ContentPaste, "چسباندن از کلیپ‌بورد") }
-            IconButton(onClick = onAddClick) { Icon(Icons.Rounded.Add, "افزودن") }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("سرورها", fontSize = 28.sp, fontWeight = FontWeight.Black)
+                    Text("${shown.size} از ${profiles.size} کانفیگ", fontSize = 13.sp, color = kc.textSecondary)
+                }
+                IconButton(onClick = onOpenQrScanner) { Icon(Icons.Rounded.QrCodeScanner, "اسکن QR") }
+                IconButton(onClick = onPasteClick) { Icon(Icons.Rounded.ContentPaste, "چسباندن از کلیپ‌بورد") }
+                IconButton(onClick = onAddClick) { Icon(Icons.Rounded.Add, "افزودن") }
+            }
         }
         OutlinedTextField(
             value = query, onValueChange = { query = it }, singleLine = true,
@@ -166,7 +184,83 @@ private fun ServerTile(
         ms < 400 -> Color(0xFF9A6700)
         else -> Color(0xFFC62839)
     }
-    Row(
+    if (LocalLuxury.current) {
+        Surface(
+            onClick = onSelect,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = if (active) kc.accentDim else kc.cardBase,
+            border = androidx.compose.foundation.BorderStroke(
+                if (active) 1.5.dp else 1.dp,
+                if (active) kc.accent else kc.rim
+            )
+        ) {
+            Row(
+                Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
+                        .background(protocolColor(profile.protocolEnum).copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        profile.protocolEnum.label.take(2),
+                        color = protocolColor(profile.protocolEnum),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 13.sp
+                    )
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Text(
+                        profile.remark,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "${profile.protocolEnum.label} · ${profile.address}",
+                        color = kc.textSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    onClick = onPing,
+                    shape = CircleShape,
+                    color = if (ms == null) kc.cardElevated else pingColor.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        when {
+                            ms != null -> "$ms ms"
+                            profile.lastPingMethod.isNotBlank() -> "بی‌پاسخ"
+                            else -> "تست"
+                        },
+                        color = if (ms == null) kc.textSecondary else pingColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
+                }
+                IconButton(onClick = onFavorite) {
+                    Icon(
+                        if (profile.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        "علاقه‌مندی",
+                        tint = if (profile.isFavorite) kc.gold else kc.textMuted
+                    )
+                }
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "گزینه‌ها", tint = kc.textSecondary) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        actions.forEach { (label, run) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; run() })
+                        }
+                    }
+                }
+            }
+        }
+    } else Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .then(if (active) Modifier.background(SunsetBrush) else Modifier.background(kc.cardBase))
             .clickable(onClick = onSelect).padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
